@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="tr" x-data="app()" x-init="init()" class="dark-mode">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Whalytics — Gerçek Zamanlı Balina Takip</title>
+  <link rel="icon" href="./favicon.ico?v=5" type="image/x-icon">
+  <link rel="shortcut icon" href="./favicon.ico?v=5" type="image/x-icon">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    :root{
+      --bg0:#020617;
+      --bg1:#0b1223;
+      --card: rgba(17, 24, 39, .55);
+      --border: rgba(255,255,255,.08);
+      --text: #e5e7eb;
+      --muted:#9ca3af;
+      --accent:#06b6d4;
+    }
+
+    body{
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: var(--bg0);
+      overflow-x:hidden;
+      position: relative;
+    }
+
+    /* One-piece background + subtle noise to prevent banding */
+    body::before{
+      content:"";
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      background:
+        radial-gradient(1200px 700px at 20% 10%, rgba(59,130,246,.22), transparent 60%),
+        radial-gradient(900px 600px at 80% 0%, rgba(168,85,247,.18), transparent 55%),
+        radial-gradient(900px 700px at 60% 90%, rgba(6,182,212,.14), transparent 60%),
+        linear-gradient(180deg, var(--bg1), var(--bg0));
+      transform: translateZ(0);
+    }
+    body::after{
+      content:"";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: .045;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+      mix-blend-mode: overlay;
+    }
+
+    /* Top bar */
+    .topbar{
+      background: rgba(2,6,23,.55);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .chip{
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(2,6,23,.22);
+      border-radius: 9999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      color: rgba(229,231,235,.92);
+    }
+    .chip-accent{
+      border-color: rgba(6,182,212,.35);
+      background: rgba(6,182,212,.10);
+      color: rgba(103,232,249,.95);
+    }
+
+    /* Cards */
+    .glass-card{
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 18px 60px rgba(0,0,0,.45);
+    }
+
+    .panel{
+      background: rgba(2,6,23,.25);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 22px;
+    }
+
+    .live-dot{
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: rgb(74 222 128);
+      box-shadow: 0 0 20px rgba(74,222,128,.35);
+      animation: pulse 1.2s ease-in-out infinite;
+      display:inline-block;
+    }
+
+    @keyframes pulse{
+      0%,100%{ transform: scale(1); opacity:.9; }
+      50%{ transform: scale(1.35); opacity:.55; }
+    }
+
+    .tx-item{ padding: 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,.08); transition: transform .25s ease, border-color .25s ease, background .25s ease; }
+    .tx-item:hover{ transform: translateY(-2px); border-color: rgba(255,255,255,.12); background: rgba(2,6,23,.20); }
+    .tx-buy{ background: rgba(6,95,70,.28); border-color: rgba(16,185,129,.30); color: #a7f3d0 !important; }
+    .tx-sell{ background: rgba(127,29,29,.22); border-color: rgba(239,68,68,.30); color: #fecaca !important; }
+
+    .social-fab{
+      background: rgba(2,6,23,.55);
+      border: 1px solid rgba(255,255,255,.10);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  
+    /* Live feed cards (premium + compact) */
+    #feed{ scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+    #feed::-webkit-scrollbar{ width: 10px; }
+    #feed::-webkit-scrollbar-thumb{ background: rgba(255,255,255,.14); border-radius: 9999px; border: 3px solid transparent; background-clip: padding-box; }
+    #feed::-webkit-scrollbar-track{ background: transparent; }
+
+    .tx-item{
+      padding: 14px 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.08);
+      background: rgba(2,6,23,.22);
+      transition: transform .22s ease, border-color .22s ease, background .22s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .tx-item:hover{
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,.13);
+      background: rgba(2,6,23,.28);
+    }
+    .tx-item::before{
+      content:"";
+      position:absolute;
+      left:0; top:0; bottom:0;
+      width: 3px;
+      background: rgba(255,255,255,.16);
+    }
+    .tx-item.tx-buy::before{ background: rgba(16,185,129,.9); box-shadow: 0 0 22px rgba(16,185,129,.20); }
+    .tx-item.tx-sell::before{ background: rgba(239,68,68,.9); box-shadow: 0 0 22px rgba(239,68,68,.18); }
+
+    .token-badge{
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: .02em;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: 0 10px 26px rgba(0,0,0,.30);
+      flex: 0 0 auto;
+    }
+    .token-badge[data-chain="ETH"]{ border-color: rgba(52,211,153,.28); color: rgba(167,243,208,.95); }
+    .token-badge[data-chain="BNB"]{ border-color: rgba(251,191,36,.28); color: rgba(253,230,138,.95); }
+    .token-badge[data-chain="SOL"]{ border-color: rgba(34,211,238,.28); color: rgba(165,243,252,.95); }
+    .token-badge[data-chain="BTC"]{ border-color: rgba(251,146,60,.28); color: rgba(254,215,170,.95); }
+
+    .tx-amount{ font-size: 16px; font-weight: 800; color: rgba(255,255,255,.96); line-height: 1.15; }
+    .tx-from{ font-size: 12px; color: rgba(156,163,175,.95); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; }
+
+    .tx-badge{
+      padding: 6px 10px;
+      border-radius: 9999px;
+      font-weight: 900;
+      font-size: 12px;
+      letter-spacing: .02em;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(2,6,23,.18);
+      display:inline-flex;
+      align-items:center;
+      gap: 6px;
+      justify-content: center;
+      min-width: 76px;
+    }
+    .tx-badge.buy{ border-color: rgba(16,185,129,.28); color: rgba(167,243,208,.95); }
+    .tx-badge.sell{ border-color: rgba(239,68,68,.28); color: rgba(254,202,202,.95); }
+    .tx-chain{ font-size: 11px; color: rgba(156,163,175,.95); margin-top: 6px; font-weight: 800; text-align:right; }
+
+
+    /* ═══ MOBİL MENÜ CSS ═══ */
+    .ham-btn {
+      display: flex; flex-direction: column; justify-content: center; gap: 5px;
+      width: 36px; height: 36px; background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10); border-radius: 10px;
+      cursor: pointer; padding: 8px; transition: background .2s;
+    }
+    .ham-btn:hover { background: rgba(255,255,255,.10); }
+    .ham-btn span {
+      display: block; height: 2px; background: rgba(229,231,235,.9);
+      border-radius: 2px; transition: transform .28s ease, opacity .28s ease;
+      transform-origin: center;
+    }
+    .ham-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+    .ham-btn.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+    .ham-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+    /* overlay */
+    .mob-overlay {
+      position: fixed; inset: 0; z-index: 45;
+      background: rgba(2,6,23,.6); backdrop-filter: blur(4px);
+      opacity: 0; pointer-events: none;
+      transition: opacity .3s ease;
+    }
+    .mob-overlay.open { opacity: 1; pointer-events: all; }
+
+    /* drawer */
+    .mob-drawer {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
+      width: min(320px, 85vw);
+      background: rgba(11,18,35,.97);
+      border-left: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(20px);
+      display: flex; flex-direction: column;
+      transform: translateX(100%);
+      transition: transform .32s cubic-bezier(.4,0,.2,1);
+    }
+    .mob-drawer.open { transform: translateX(0); }
+
+    .mob-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.07);
+    }
+    .mob-close {
+      width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09);
+      border-radius: 9px; color: #9ca3af; cursor: pointer; font-size: 16px;
+      transition: background .2s, color .2s;
+    }
+    .mob-close:hover { background: rgba(239,68,68,.12); color: #f87171; border-color: rgba(239,68,68,.2); }
+
+    .mob-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
+    .mob-link {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 16px; border-radius: 14px;
+      color: rgba(156,163,175,.9); font-size: 15px; font-weight: 600;
+      text-decoration: none;
+      transition: background .2s, color .2s;
+      border: 1px solid transparent;
+    }
+    .mob-link i { font-size: 15px; width: 20px; text-align: center; }
+    .mob-link:hover { background: rgba(6,182,212,.08); color: #67e8f9; border-color: rgba(6,182,212,.15); }
+    .mob-link.active {
+      background: rgba(6,182,212,.12); color: #67e8f9;
+      border-color: rgba(6,182,212,.25);
+    }
+
+    .mob-footer { padding: 16px 12px 28px; border-top: 1px solid rgba(255,255,255,.07); }
+    .mob-cta {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 14px; border-radius: 14px;
+      background: linear-gradient(90deg, rgba(6,182,212,.9), rgba(59,130,246,.9));
+      color: #06121a; font-weight: 800; font-size: 14px; text-decoration: none;
+      transition: opacity .2s, transform .2s;
+    }
+    .mob-cta:hover { opacity: .9; transform: translateY(-1px); }
+
+
+    /* ═══ DEMO MOD CSS ═══ */
+    .demo-banner {
+      position: fixed; top: 72px; left: 0; right: 0; z-index: 35;
+      background: linear-gradient(90deg, rgba(245,158,11,.15), rgba(239,68,68,.10));
+      border-bottom: 1px solid rgba(245,158,11,.28);
+      backdrop-filter: blur(10px);
+      padding: 10px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      animation: slideDown .4s ease;
+    }
+    @keyframes slideDown { from { transform: translateY(-100%); opacity:0; } to { transform: translateY(0); opacity:1; } }
+    .demo-banner-text { font-size: 13px; font-weight: 700; color: #fbbf24; display:flex; align-items:center; gap:8px; }
+    .demo-banner-text span { color: rgba(229,231,235,.75); font-weight: 500; }
+    .demo-cta-btn {
+      background: linear-gradient(90deg, rgba(6,182,212,.9), rgba(59,130,246,.9));
+      color: #06121a; font-weight: 800; font-size: 12px;
+      padding: 8px 16px; border-radius: 10px; white-space: nowrap;
+      text-decoration: none; transition: opacity .2s, transform .2s; flex-shrink:0;
+    }
+    .demo-cta-btn:hover { opacity:.88; transform:translateY(-1px); }
+    .demo-locked { position: relative; overflow: hidden; }
+    .demo-locked-overlay {
+      position: absolute; inset: 0; z-index: 10;
+      background: rgba(2,6,23,.55); backdrop-filter: blur(5px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      border-radius: inherit;
+    }
+    .demo-locked-overlay i { font-size: 22px; color: rgba(156,163,175,.6); }
+    .demo-locked-overlay p { font-size: 12px; color: rgba(156,163,175,.8); font-weight: 600; text-align:center; padding:0 16px; }
+    .demo-locked-overlay a {
+      background: rgba(6,182,212,.15); border: 1px solid rgba(6,182,212,.30);
+      color: #67e8f9; font-size: 11px; font-weight: 800;
+      padding: 7px 14px; border-radius: 9px; text-decoration:none; transition: background .2s;
+    }
+    .demo-locked-overlay a:hover { background: rgba(6,182,212,.25); }
+
+
+    /* ═══ DESIGN REFRESH ═══ */
+    /* Ticker bar (login gibi) */
+    .ticker-wrap {
+      background: rgba(2,6,23,.75); border-bottom: 1px solid rgba(255,255,255,.06);
+      backdrop-filter: blur(12px); overflow: hidden;
+      height: 34px; display: flex; align-items: center;
+    }
+    .ticker-track {
+      display: flex; gap: 36px; animation: ticker 30s linear infinite;
+      white-space: nowrap; padding-left: 100%;
+    }
+    .ticker-track:hover { animation-play-state: paused; }
+    @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+    .tick-item { font-family: 'Space Mono', monospace; font-size: 11px; display: flex; align-items: center; gap: 6px; }
+    .tick-name { color: rgba(107,114,128,.8); }
+    .tick-up   { color: #34d399; }
+    .tick-down { color: #f87171; }
+
+    /* KPI panelleri */
+    .kpi-label { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: rgba(107,114,128,.9); margin-bottom: 6px; }
+    .kpi-val   { font-size: 14px; font-weight: 700; color: #e2e8f0; }
+
+    /* Section başlıkları */
+    .section-eyebrow { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; letter-spacing: .10em; text-transform: uppercase; color: rgba(6,182,212,.7); margin-bottom: 8px; }
+
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- TICKER BAR -->
+  <div class="ticker-wrap" id="tickerWrap" style="position:fixed;top:0;left:0;right:0;z-index:41;">
+    <div class="ticker-track" id="tickerTrack"></div>
+  </div>
+
+
+  <!-- DİL SEÇİCİ -->
+  <div class="fixed bottom-6 right-6 z-50">
+    <select x-model="lang" @change="changeLang()" class="social-fab text-cyan-300 text-sm px-4 py-2 rounded-xl focus:outline-none shadow-lg">
+      <option value="tr">Türkçe</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
+  <!-- SOSYAL MEDYA -->
+  <div class="fixed bottom-24 right-6 z-50 flex flex-col gap-3">
+    <a href="https://x.com/whalytics" target="_blank" class="group p-3 social-fab rounded-full shadow-2xl hover:scale-110 transition-all duration-300">
+      <i class="fab fa-x-twitter text-xl text-cyan-400 group-hover:text-white"></i>
+    </a>
+    <a href="https://t.me/whalytics" target="_blank" class="group p-3 social-fab rounded-full shadow-2xl hover:scale-110 transition-all duration-300">
+      <i class="fab fa-telegram-plane text-xl text-blue-400 group-hover:text-white"></i>
+    </a>
+    <a href="https://instagram.com/whalytics" target="_blank" class="group p-3 social-fab rounded-full shadow-2xl hover:scale-110 transition-all duration-300">
+      <i class="fab fa-instagram text-xl text-pink-400 group-hover:text-white"></i>
+    </a>
+    <a href="https://reddit.com/r/whalytics" target="_blank" class="group p-3 social-fab rounded-full shadow-2xl hover:scale-110 transition-all duration-300">
+      <i class="fab fa-reddit-alien text-xl text-orange-400 group-hover:text-white"></i>
+    </a>
+  </div>
+
+  <!-- ═══ NAVBAR ═══ -->
+  <header class="topbar fixed left-0 right-0 z-40" style="top:34px;">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+      <a href="index.html" class="flex items-center gap-3 shrink-0">
+        <img src="whale-icon.png" alt="Whalytics" class="w-10 h-10">
+        <div class="leading-tight">
+          <div class="text-white font-extrabold text-lg">Whalytics</div>
+          <div class="text-xs text-gray-400 -mt-0.5 hidden sm:block">On-chain intelligence</div>
+        </div>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-2">
+        <a href="index.html" class="chip chip-accent">Dashboard</a>
+        <a href="vip.html" class="chip hover:chip-accent transition">VIP</a>
+        <a href="plans.html" class="chip hover:chip-accent transition">Plans</a>
+        <a href="settings.html" class="chip hover:chip-accent transition">Settings</a>
+      </nav>
+
+      <div class="flex items-center gap-3">
+        <template x-if="!wallet">
+          <a href="login.html" class="chip chip-accent hover:opacity-90 transition flex items-center gap-2">
+            <i class="fa-solid fa-wallet text-[12px]"></i>
+            <span class="hidden sm:inline">Cüzdan Bağla</span>
+          </a>
+        </template>
+        <template x-if="wallet">
+          <a href="settings.html" class="chip hover:chip-accent transition flex items-center gap-2">
+            <i class="fa-solid fa-wallet text-[12px] text-cyan-300"></i>
+            <span class="hidden sm:inline">Bağlandı</span>
+          </a>
+        </template>
+        <button class="ham-btn md:hidden" id="hamBtn" onclick="toggleMenu()" aria-label="Menü">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MOBİL MENÜ OVERLAY -->
+  <div class="mob-overlay" id="mobOverlay" onclick="toggleMenu()"></div>
+  <div class="mob-drawer" id="mobDrawer">
+    <div class="mob-header">
+      <div class="flex items-center gap-3">
+        <img src="whale-icon.png" class="w-9 h-9">
+        <div>
+          <div class="text-white font-extrabold">Whalytics</div>
+          <div class="text-xs text-gray-400">On-chain intelligence</div>
+        </div>
+      </div>
+      <button onclick="toggleMenu()" class="mob-close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <nav class="mob-nav">
+          <a href="index.html" class="mob-link active"><i class="fa-solid fa-gauge"></i>Dashboard</a>
+          <a href="vip.html" class="mob-link"><i class="fa-solid fa-crown"></i>VIP</a>
+          <a href="plans.html" class="mob-link"><i class="fa-solid fa-gem"></i>Plans</a>
+          <a href="settings.html" class="mob-link"><i class="fa-solid fa-gear"></i>Settings</a>
+    </nav>
+    <div class="mob-footer">
+      <a href="login.html" class="mob-cta"><i class="fa-solid fa-wallet"></i> Cüzdan Bağla</a>
+    </div>
+  </div>
+
+
+  <!-- DEMO MOD BANNER -->
+  <div class="demo-banner" x-show="isDemo" style="top:106px;" x-cloak>
+    <div class="demo-banner-text">
+      <i class="fa-solid fa-eye"></i>
+      <strong>Demo Modu</strong>
+      <span>— Gerçek veriler için cüzdanını bağla</span>
+    </div>
+    <a href="login.html" class="demo-cta-btn">
+      <i class="fa-solid fa-wallet" style="margin-right:6px;font-size:11px;"></i>Cüzdan Bağla
+    </a>
+  </div>
+  <!-- DASHBOARD — CÜZDAN VEYA DEMO MODDA GÖRÜNÜR -->
+  <section x-show="wallet || isDemo" class="p-6 max-w-7xl mx-auto space-y-8" :class="isDemo ? 'pt-44' : 'pt-36'">
+    <!-- KPI Şeridi -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="panel p-4 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] text-gray-400 font-bold">Bağlı Cüzdan</div>
+          <div class="font-mono text-sm text-white" x-text="wallet ? (wallet.slice(0,6)+'...'+wallet.slice(-4)) : '-'"></div>
+        </div>
+        <i class="fa-solid fa-wallet text-cyan-300"></i>
+      </div>
+
+      <div class="panel p-4 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] text-gray-400 font-bold">Akış Durumu</div>
+          <div class="text-sm font-extrabold text-emerald-300 flex items-center gap-2">
+            <span class="live-dot"></span> AKIYOR
+          </div>
+        </div>
+        <i class="fa-solid fa-satellite-dish text-emerald-300"></i>
+      </div>
+
+      <div class="panel p-4 flex items-center justify-between">
+        <div>
+          <div class="text-[11px] text-gray-400 font-bold">Hız</div>
+          <div class="text-sm font-extrabold text-white"><span x-text="(settings?.feedSpeed ? (settings.feedSpeed/1000) : 3.5)"></span>s</div>
+        </div>
+        <i class="fa-solid fa-gauge-high text-yellow-300"></i>
+      </div>
+    </div>
+
+
+    <!-- 3 KUTU -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+      <!-- Piyasa Nabzı -->
+      <div class="panel p-5 sm:p-6 hover:translate-y-[-2px] transition demo-locked">
+        <template x-if="isDemo"><div class="demo-locked-overlay"><i class="fa-solid fa-lock"></i><p>Piyasa verisi cüzdan gerektirir</p><a href="login.html">Bağlan</a></div></template>
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-extrabold flex items-center gap-2 text-white">
+            <i class="fas fa-heartbeat text-red-400 text-sm"></i>
+            Piyasa Nabzı
+          </h3>
+          <span class="chip text-[11px] text-gray-200/90">LIVE</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-x-5 gap-y-2 text-sm">
+          <template x-if="!marketPulse || marketPulse.length === 0">
+            <div class="col-span-2 text-xs text-gray-400">Veri yükleniyor...</div>
+          </template>
+
+          <template x-for="coin in marketPulse" :key="coin.symbol">
+            <div class="flex items-center justify-between rounded-xl px-3 py-2 bg-white/5 border border-white/5">
+              <div class="flex items-center gap-2">
+                <img :src="'https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@1a63530be6e374711a8554f31b17e4cb92c25fa/32/color/' + coin.symbol.toLowerCase() + '.png'"
+                     :alt="coin.symbol" class="w-5 h-5 rounded-full"
+                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+                <span class="w-5 h-5 rounded-full bg-white/10 items-center justify-center text-[9px] font-bold text-gray-300" style="display:none" x-text="coin.symbol.slice(0,2)"></span>
+                <span class="text-xs font-semibold text-gray-200" x-text="coin.symbol.toUpperCase()"></span>
+              </div>
+              <span :class="coin.change >= 0 ? 'text-emerald-300' : 'text-red-300'"
+                    class="font-bold text-xs"
+                    x-text="(coin.change >= 0 ? '+' : '') + coin.change.toFixed(1) + '%'"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Exchange Flow -->
+      <div class="panel p-5 sm:p-6 hover:translate-y-[-2px] transition demo-locked">
+        <template x-if="isDemo"><div class="demo-locked-overlay"><i class="fa-solid fa-lock"></i><p>Exchange flow cüzdan gerektirir</p><a href="login.html">Bağlan</a></div></template>
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-extrabold flex items-center gap-2 text-white">
+            <i class="fa-solid fa-right-left text-cyan-300 text-sm"></i>
+            Exchange Flow
+          </h3>
+        </div>
+
+        <div class="space-y-2">
+          <template x-for="ex in exchangeFlow" :key="ex.name">
+            <div class="flex items-center justify-between rounded-xl px-3 py-2 bg-white/5 border border-white/5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-extrabold text-white" x-text="ex.name"></span>
+                <span class="text-[11px] text-gray-500 font-semibold truncate" x-text="ex.note"></span>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-extrabold" :class="ex.usd >= 0 ? 'text-red-300' : 'text-emerald-300'"
+                     x-text="(ex.usd >= 0 ? '+' : '') + '$' + Math.abs(ex.usd).toLocaleString()"></div>
+                <div class="text-[10px] text-gray-500 font-semibold" x-text="ex.usd >= 0 ? 'Borsaya Giriş' : 'Borsadan Çıkış'"></div>
+              </div>
+            </div>
+          </template>
+          <div class="text-[11px] text-gray-500 leading-relaxed pt-1">
+            
+          </div>
+        </div>
+      </div>
+
+      <!-- Market Caps -->
+      <div class="panel p-5 sm:p-6 hover:translate-y-[-2px] transition demo-locked">
+        <template x-if="isDemo"><div class="demo-locked-overlay"><i class="fa-solid fa-lock"></i><p>Piyasa değerleri cüzdan gerektirir</p><a href="login.html">Bağlan</a></div></template>
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="text-sm font-extrabold flex items-center gap-2 text-white">
+            <i class="fa-solid fa-chart-pie text-purple-300 text-sm"></i>
+            Piyasa Değeri
+          </h3>
+        </div>
+
+        <div class="space-y-2">
+          <template x-for="c in marketCaps" :key="c.id">
+            <div class="flex items-center justify-between rounded-xl px-3 py-2 bg-white/5 border border-white/5">
+              <div class="flex items-center gap-2 min-w-0">
+                <div style="width:36px;height:36px;border-radius:50%;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <img :src="'https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@1a63530be6e374711a8554f31b17e4cb92c25fa/32/color/' + c.symbol.toLowerCase() + '.png'"
+                       :alt="c.badge" style="width:22px;height:22px;border-radius:50%;"
+                       onerror="this.style.display='none'">
+                </div>
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-white" x-text="c.name"></div>
+                  <div class="text-[11px] text-gray-500 font-semibold uppercase" x-text="c.symbol"></div>
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-xs font-extrabold text-gray-100" x-text="c.cap"></div>
+                <div class="text-[10px] font-semibold" :class="c.chg >= 0 ? 'text-emerald-300' : 'text-red-300'"
+                     x-text="(c.chg >= 0 ? '+' : '') + c.chg.toFixed(2) + '%'"></div>
+              </div>
+            </div>
+          </template>
+          <div class="text-[11px] text-gray-500 leading-relaxed pt-1">
+            
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CANLI AKIŞ + VIP BALİNALAR -->
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="panel p-6 sm:p-7 flex flex-col" style="height:460px;"> <div class="flex items-center justify-between mb-4">
+    <h2 class="text-xl font-bold flex items-center gap-2 text-white">
+      Canlı Alım/Satım <div class="live-dot"></div>
+    </h2>
+    <span class="text-xs text-green-400 font-mono animate-pulse">AKIYOR</span>
+  </div>
+  
+  <div id="feed" class="space-y-3 overflow-y-auto flex-1 pr-2 custom-scrollbar">
+    </div>
+</div>
+
+      <div class="panel p-6 sm:p-7 flex flex-col overflow-y-auto" style="height:460px;">
+        <div class="flex justify-between items-center mb-4">
+          <h3 class="text-lg font-bold text-white">VIP Star Balinalar</h3>
+          <a href="vip.html" class="text-cyan-400 text-xs hover:underline">Tümünü Gör</a>
+        </div>
+<ul class="space-y-3 text-sm">
+  <template x-for="whale in vipList" :key="whale.id">
+    <li class="flex justify-between items-center p-3 bg-white/5 border border-white/5 rounded-2xl relative overflow-hidden">
+      
+      <template x-if="plan === 'Free' || isDemo">
+        <div class="absolute inset-0 bg-gray-900/40 backdrop-blur-[2px] flex items-center justify-center z-10">
+          <a href="plans.html" class="text-[10px] bg-cyan-500/80 text-white px-2 py-1 rounded-lg font-bold hover:bg-cyan-400 transition">PLANI YÜKSELT</a>
+        </div>
+      </template>
+
+      <div :class="plan === 'Free' ? 'filter blur-[3px] select-none' : ''">
+        <p class="font-mono text-xs text-gray-300">
+          <span x-text="whale.rank"></span> 
+          <span x-text="plan === 'Free' ? '0x****...****' : whale.address.slice(0,6)+'...'+whale.address.slice(-4)"></span>
+        </p>
+        <p class="text-xs opacity-70" x-text="whale.chain"></p>
+      </div>
+
+      <div class="text-right" :class="plan === 'Free' ? 'filter blur-[3px] select-none' : ''">
+        <p :class="whale.liveType === 'BUY' ? 'text-emerald-400' : 'text-red-400'" class="font-bold" x-text="whale.liveType"></p>
+        <p class="text-xs" x-text="plan === 'Free' ? '$***,***' : whale.liveAmount"></p>
+      </div>
+    </li>
+  </template>
+</ul>      </div>
+    </div>
+  </section>
+
+  <!-- CÜZDAN BAĞLI DEĞİLSE → DEMO BAŞLAT VEYA GİRİŞ YAP -->
+  <section x-show="!wallet && !isDemo" class="flex items-center justify-center min-h-screen px-6" style="padding-top:100px;">
+    <div class="text-center max-w-xl">
+      <div class="text-6xl mb-6">🐋</div>
+      <h1 class="text-5xl sm:text-6xl font-black text-white mb-4 leading-tight">Whalytics&apos;e<br>Hoş Geldin</h1>
+      <p class="text-lg text-gray-400 mb-10 leading-relaxed">ETH, BNB, SOL ve BTC zincirlerinde<br>büyük cüzdan hareketlerini gerçek zamanlı takip et.</p>
+      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+        <a href="login.html" class="bg-gradient-to-r from-cyan-500 to-blue-600 px-10 py-5 rounded-2xl font-black text-xl text-white shadow-2xl hover:shadow-cyan-500/40 transition transform hover:scale-105 flex items-center justify-center gap-3">
+          <i class="fa-solid fa-wallet text-lg"></i> Cüzdan Bağla
+        </a>
+        <button @click="startDemo()" class="border border-white/15 bg-white/5 px-10 py-5 rounded-2xl font-black text-xl text-gray-300 hover:bg-white/10 hover:border-white/25 transition transform hover:scale-105 flex items-center justify-center gap-3">
+          <i class="fa-solid fa-eye text-lg"></i> Demo İzle
+        </button>
+      </div>
+      <p class="text-xs text-gray-600 mt-6">Demo modda canlı akış görürsün — piyasa verileri cüzdan gerektirir.</p>
+    </div>
+  </section>
+
+  <!-- ESKİ PLACEHOLDER (kaldırıldı) -->
+  <section x-show="false" class="hidden">
+  </section>
+
+  <!-- TÜM SCRİPTLER %100 AYNI -->
+  <script>
+    function app() {
+      return {
+        wallet: null, plan: 'Free', lang: 'tr', isDemo: false, searchQuery: '', allWhales: [], vipWhales: [], 
+        marketPulse: [], topVolumeWallets: [], vipList: [], trendingTokens: [], biggestMove: {},
+        exchangeFlow: [], marketCaps: [],
+        charities: [
+          {id:'kizilay_eth', name:'Kızılay (Örnek)', chain:'ETH', address:'0x0000...KIZILAY', note:'Adres placeholder — resmi adresle değiştir.'},
+          {id:'unicef_bnb', name:'UNICEF (Örnek)', chain:'BNB', address:'0x0000...UNICEF', note:'Adres placeholder — resmi adresle değiştir.'},
+          {id:'ahbap_sol', name:'Ahbap (Örnek)', chain:'SOL', address:'So1111...AHBAP', note:'Adres placeholder — resmi adresle değiştir.'}
+        ],
+        donation: { selectedId: 'kizilay_eth', amount: '', coin: 'ETH' },
+
+        chainFilter: 'ALL',
+        minUsd: 200000,
+        minOptions: [{label:'$200K+', value:200000},{label:'$500K+', value:500000},{label:'$1M+', value:1000000}],
+
+
+        ALCHEMY_KEYS: { ETH: 'xIQ1Y1UKLvLhtLUsLFsQA', BNB: '9qA-lDf7gM7eXyrm93m2N' },
+
+        chainInfo: {
+          ETH: { icon: 'ETH', color: 'emerald' },
+          BNB: { icon: 'BNB', color: 'amber' },
+          SOL: { icon: 'SOL', color: 'cyan' },
+          BTC: { icon: 'BTC', color: 'orange' }
+        },
+
+        startDemo() {
+          this.isDemo = true;
+          this.$nextTick(async () => {
+            await this.loadWhales();
+            this.trendingTokens = [
+              { symbol: 'PEPE', change: 12.4, volume: 3421 },
+              { symbol: 'DOGE', change: -3.1, volume: 2890 },
+              { symbol: 'SHIB', change: 8.7, volume: 4123 }
+            ];
+          });
+        },
+
+        changeLang() { localStorage.setItem('lang', this.lang); location.reload(); },
+        searchWallet() { 
+          const input = this.searchQuery.trim(); 
+          if (!input) return alert('Adres gir!'); 
+          window.location.href = `/wallet/${input}.html`; 
+        },
+        resetFilters(){ this.chainFilter='ALL'; this.minUsd=200000; },
+
+        get activeCharity(){
+          return this.charities.find(c => c.id === this.donation.selectedId) || this.charities[0];
+        },
+        refreshExchangeFlow(){
+          const bases = [
+            {name:'Binance', note:'Net flow'},
+            {name:'Coinbase', note:'Net flow'},
+            {name:'Kraken', note:'Net flow'},
+            {name:'OKX', note:'Net flow'}
+          ];
+          // positive => inflow, negative => outflow
+          this.exchangeFlow = bases.map(b => ({
+            ...b,
+            usd: (Math.random() > 0.5 ? 1 : -1) * Math.round((200000 + Math.random()*3000000))
+          }));
+        },
+        copyDonationAddress(){
+          const addr = this.activeCharity.address;
+          if (navigator.clipboard) navigator.clipboard.writeText(addr);
+          alert('Adres kopyalandı: ' + addr);
+        },
+        prepareDonation(){
+          const amt = Number(this.donation.amount);
+          if (!amt || amt <= 0) { alert('Miktar gir.'); return; }
+          const c = this.activeCharity;
+          // Demo: just show instructions
+          alert(`Bağış Hazırlandı (DEMO)\nKuruluş: ${c.name}\nAğ: ${c.chain}\nAdres: ${c.address}\nMiktar: ${amt} ${this.donation.coin}`);
+        },
+
+        logout() { 
+          localStorage.removeItem('wallet'); 
+          localStorage.removeItem('plan_' + this.wallet);
+          this.wallet = null;
+          location.reload(); 
+        },
+
+        async loadMarketCaps() {
+  try {
+    const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,binancecoin,solana&order=market_cap_desc&per_page=4&page=1&sparkline=false');
+    const data = await res.json();
+    this.marketCaps = data.map(coin => ({
+      id: coin.id,
+      name: coin.name,
+      symbol: coin.symbol,
+      cap: '$' + (coin.market_cap / 1e9).toFixed(1) + 'B',
+      chg: coin.price_change_percentage_24h,
+      badge: coin.symbol.toUpperCase() === 'BTC' ? 'BTC' : (coin.symbol.toUpperCase() === 'ETH' ? 'ETH' : (coin.symbol.toUpperCase() === 'BNB' ? 'BNB' : 'SOL'))
+    }));
+  } catch (e) {
+            // Fallback (offline / rate-limit)
+           this.marketCaps = [
+      { id: '1', name: 'Bitcoin', symbol: 'btc', cap: '$1.2T', chg: 1.2, badge: 'BTC' },
+      { id: '2', name: 'Ethereum', symbol: 'eth', cap: '$350B', chg: -0.5, badge: 'ETH' }
+    ];
+  }
+},
+
+async loadMarketPulse() {
+  try {
+    // ids kısmına eklemeler yaptık: dogecoin, cardano, polkadot, chainlink, avalanche gibi...
+    const res = await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&ids=bitcoin,ethereum,solana,binancecoin,ripple,dogecoin,cardano,polkadot,chainlink,avalanche-2&order=market_cap_desc&per_page=12&page=1&sparkline=false');
+    const data = await res.json();
+    
+    this.marketPulse = data.map(coin => ({
+      symbol: coin.symbol.toUpperCase(),
+      change: coin.price_change_percentage_24h || 0
+    }));
+  } catch (e) {
+    console.error("Market Pulse verisi alınamadı:", e);
+    // Hata durumunda boş kalmasın diye fallback (yedek) veriler
+    this.marketPulse = [
+      { symbol: 'BTC', change: 1.2 },
+      { symbol: 'ETH', change: -0.4 },
+      { symbol: 'SOL', change: 3.5 },
+      { symbol: 'BNB', change: 0.1 }
+    ];
+  }
+},
+
+        async loadWhales() {
+          try {
+            const res = await fetch('whales.json');
+            const data = await res.json();
+            this.allWhales = [];
+            const fa = data.feed_addresses || data;
+            const eth = fa.ethereum || [];
+            const bnb = fa.bnb || [];
+            const sol = fa.solana || [];
+            const btc = fa.bitcoin || [];
+            this.allWhales.push(...eth.map(a => ({ address: a, chain: 'ETH' })));
+            this.allWhales.push(...bnb.map(a => ({ address: a, chain: 'BNB' })));
+            this.allWhales.push(...sol.map(a => ({ address: a, chain: 'SOL' })));
+            this.allWhales.push(...btc.map(a => ({ address: a, chain: 'BTC' })));
+            await this.initVIPs();
+            this.startRealTimeFeed();
+            this.updateTopVolume();
+            this.updateBiggestMove();
+          } catch (e) { 
+            this.allWhales = [
+              { address: '0xabc123...', chain: 'ETH' },
+              { address: '0xdef456...', chain: 'BNB' }
+            ];
+            await this.initVIPs();
+            this.startRealTimeFeed();
+            this.updateTopVolume();
+            this.updateBiggestMove();
+          }
+        },
+
+        async initVIPs() {
+          try {
+            const res  = await fetch('whales.json');
+            const data = await res.json();
+            const all  = (data.vip_whales || []).slice(0, 7);
+            this.vipWhales = all;
+            this.vipList = all.map(w => ({ ...w, id: w.rank, liveType: 'BUY', liveAmount: '$1.2M' }));
+          } catch {
+            this.vipList = [];
+          }
+          this.updateVIPLive();
+          setInterval(() => this.updateVIPLive(), 3000);
+        },
+
+        updateVIPLive() {
+          this.vipList = this.vipList.map(whale => {
+            const types = ['BUY', 'SELL'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            const amount = Math.floor(Math.random() * 800000 + 200000);
+            return { ...whale, liveType: type, liveAmount: `$${amount.toLocaleString()}` };
+          });
+        },
+
+        updateTopVolume() {
+          this.topVolumeWallets = Array(5).fill().map((_, i) => ({
+            rank: i+1,
+            address: '0x' + Math.random().toString(16).slice(2,10) + '...',
+            volume: (Math.random() * 10000000 + 5000000).toFixed(1) + 'M'
+          }));
+        },
+
+        updateBiggestMove() {
+          const amounts = [8700000, 9200000, 7800000, 10500000, 12000000];
+          const chains = ['ETH', 'BNB', 'SOL'];
+          const types = ['BUY', 'SELL'];
+          const times = ['şimdi', '1 dk', '2 dk'];
+          const amount = amounts[Math.floor(Math.random() * amounts.length)];
+          this.biggestMove = {
+            amount: '$' + (amount / 1000000).toFixed(1) + 'M',
+            chain: chains[Math.floor(Math.random() * chains.length)],
+            type: types[Math.floor(Math.random() * types.length)],
+            time: times[Math.floor(Math.random() * times.length)]
+          };
+        },
+
+        // Zincire göre gerçekçi token listesi
+        tokensByChain: {
+          ETH: ['ETH','USDT','USDC','WBTC','UNI','LINK','SHIB','PEPE','ARB','OP'],
+          BNB: ['BNB','USDT','BUSD','CAKE','MATIC','XRP','ADA','DOT'],
+          SOL: ['SOL','USDC','BONK','JTO','WIF','PYTH','RAY','ORCA'],
+          BTC: ['BTC']
+        },
+
+        // Gerçekçi ağırlıklı tutar üretici (küçük işlemler daha sık)
+        _randUsd() {
+          const r = Math.random();
+          if (r < 0.55) return Math.floor(200000  + Math.random() * 300000);  // $200K–$500K (%55)
+          if (r < 0.80) return Math.floor(500000  + Math.random() * 500000);  // $500K–$1M   (%25)
+          if (r < 0.93) return Math.floor(1000000 + Math.random() * 4000000); // $1M–$5M     (%13)
+          return Math.floor(5000000 + Math.random() * 15000000);               // $5M–$20M    (%7)
+        },
+
+        _timeAgo(date) {
+          const s = Math.floor((Date.now() - date) / 1000);
+          if (s < 5)  return 'şimdi';
+          if (s < 60) return s + 's önce';
+          return Math.floor(s/60) + 'dk önce';
+        },
+
+        startRealTimeFeed() {
+          this.isSimulating = true;
+          if (this.simInterval) clearInterval(this.simInterval);
+          const speed = this.settings?.feedSpeed || 3500;
+          this.simInterval = setInterval(() => {
+            const whale = this.allWhales[Math.floor(Math.random() * this.allWhales.length)];
+            if (!whale) return;
+            const info   = this.chainInfo[whale.chain];
+            const tokens = this.tokensByChain[whale.chain] || [whale.chain];
+            const token  = tokens[Math.floor(Math.random() * tokens.length)];
+            const type   = Math.random() > 0.45 ? 'BUY' : 'SELL';
+            const usd    = this._randUsd();
+            const tx = {
+              usd, token,
+              from:  whale.address.slice(0,6) + '...' + whale.address.slice(-4),
+              type, chain: whale.chain, icon: info.icon, color: info.color,
+              time: Date.now()
+            };
+            if (this.chainFilter !== 'ALL' && tx.chain !== this.chainFilter) return;
+            if (usd < this.minUsd) return;
+            this.addSimulatedTx(tx);
+          }, speed);
+        },
+
+        addSimulatedTx(tx) { this._addTxToFeed(tx); },
+
+        _addTxToFeed(tx) {
+          const feed = document.getElementById('feed');
+          if (!feed) return;
+
+          const usdFormatted = tx.usd >= 1000000
+            ? '$' + (tx.usd/1000000).toFixed(2) + 'M'
+            : '$' + Number(tx.usd).toLocaleString();
+
+          const isBig    = tx.usd >= 5000000;
+          const bigBadge = isBig
+            ? `<span style="font-size:10px;background:rgba(245,158,11,.18);border:1px solid rgba(245,158,11,.35);color:#fcd34d;border-radius:9999px;padding:2px 7px;font-weight:900;">🐋 BÜYÜK</span>`
+            : '';
+
+          const item = document.createElement('div');
+          item.className = `tx-item ${tx.type === 'BUY' ? 'tx-buy' : 'tx-sell'}`;
+          item.style.cssText = 'opacity:0;transform:translateY(-6px);transition:opacity .28s ease,transform .28s ease;';
+          item.innerHTML = `
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3 min-w-0">
+                <div style="width:38px;height:38px;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+                  <img src="https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@1a63530be6e374711a8554f31b17e4cb92c25fa/32/color/${tx.token ? tx.token.toLowerCase() : tx.chain.toLowerCase()}.png"
+                       alt="${tx.chain}" style="width:24px;height:24px;border-radius:50%;"
+                       onerror="this.src='https://cdn.jsdelivr.net/gh/atomiclabs/cryptocurrency-icons@1a63530be6e374711a8554f31b17e4cb92c25fa/32/color/generic.png'">
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="tx-amount">${usdFormatted}</span>
+                    <span style="font-size:11px;font-weight:800;color:rgba(156,163,175,.9);">${tx.token || tx.chain}</span>
+                    ${bigBadge}
+                  </div>
+                  <div class="tx-from">${tx.from}</div>
+                </div>
+              </div>
+              <div class="text-right flex flex-col items-end gap-1">
+                <div class="tx-badge ${tx.type === 'BUY' ? 'buy' : 'sell'}">
+                  <i class="fa-solid ${tx.type === 'BUY' ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'}" style="font-size:10px;"></i>
+                  ${tx.type}
+                </div>
+                <div class="tx-chain">${tx.chain}</div>
+                <div style="font-size:10px;color:rgba(156,163,175,.6);font-weight:600;" class="tx-time" data-ts="${tx.time}">şimdi</div>
+              </div>
+            </div>
+          `;
+          feed.prepend(item);
+          requestAnimationFrame(() => { item.style.opacity='1'; item.style.transform='translateY(0)'; });
+          if (feed.children.length > 20) feed.removeChild(feed.lastChild);
+
+          if (!this._timeUpdater) {
+            this._timeUpdater = setInterval(() => {
+              document.querySelectorAll('.tx-time[data-ts]').forEach(el => {
+                el.textContent = this._timeAgo(Number(el.dataset.ts));
+              });
+            }, 15000);
+          }
+        },
+
+
+        initTicker() {
+          const coins = [
+            {s:'BTC',p:'$84,250',c:'+1.8%',up:true},{s:'ETH',p:'$3,180',c:'-0.4%',up:false},
+            {s:'SOL',p:'$148',c:'+4.2%',up:true},{s:'BNB',p:'$612',c:'+0.7%',up:true},
+            {s:'XRP',p:'$0.582',c:'-1.1%',up:false},{s:'DOGE',p:'$0.112',c:'+6.3%',up:true},
+            {s:'PEPE',p:'$0.0000094',c:'+9.1%',up:true},{s:'LINK',p:'$14.32',c:'+2.4%',up:true},
+            {s:'ADA',p:'$0.447',c:'-0.9%',up:false},{s:'AVAX',p:'$38.20',c:'+3.1%',up:true},
+          ];
+          const track = document.getElementById('tickerTrack');
+          if (!track) return;
+          [...coins,...coins].forEach(c => {
+            const el = document.createElement('div');
+            el.className = 'tick-item';
+            el.innerHTML = '<span class="tick-name">'+c.s+'</span><span style="color:#e5e7eb;">'+c.p+'</span><span class="'+(c.up?'tick-up':'tick-down')+'">'+c.c+'</span>';
+            track.appendChild(el);
+          });
+        },
+
+        async init() {
+          this.initTicker();
+          try { this.settings = JSON.parse(localStorage.getItem('whalytics_settings') || 'null'); } catch(e) { this.settings = null; }
+          this.lang = localStorage.getItem('lang') || 'tr';
+          this.wallet = localStorage.getItem('wallet');
+          if (this.wallet) {
+            this.plan = localStorage.getItem('plan_' + this.wallet) || 'Free';
+          }
+
+          if (this.wallet) {
+            await this.loadMarketCaps();
+            await this.loadMarketPulse();
+            this.refreshExchangeFlow();
+            setInterval(() => this.loadMarketPulse(), 30000);
+            setInterval(() => this.refreshExchangeFlow(), 60000);
+
+            this.$nextTick(async () => {
+              await this.loadWhales();
+              setInterval(() => this.updateTopVolume(), 300000);
+              setInterval(() => this.updateBiggestMove(), 5000);
+              this.trendingTokens = [
+                { symbol: 'PEPE', change: 12.4, volume: 3421 },
+                { symbol: 'DOGE', change: -3.1, volume: 2890 },
+                { symbol: 'SHIB', change: 8.7, volume: 4123 }
+              ];
+            });
+          }
+        }
+      }
+    }
+  </script>
+
+  <script>
+    function toggleMenu() {
+      const drawer  = document.getElementById('mobDrawer');
+      const overlay = document.getElementById('mobOverlay');
+      const btn     = document.getElementById('hamBtn');
+      const open    = drawer.classList.toggle('open');
+      overlay.classList.toggle('open', open);
+      btn.classList.toggle('open', open);
+      document.body.style.overflow = open ? 'hidden' : '';
+    }
+    // ESC ile kapat
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = document.getElementById('mobDrawer'); if (d.classList.contains('open')) toggleMenu(); } });
+  </script>
+</body>
+</html>

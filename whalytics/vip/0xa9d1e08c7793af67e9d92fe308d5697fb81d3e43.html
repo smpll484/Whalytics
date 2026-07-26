@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="tr" x-data="vipApp()" x-init="init()">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>#35 Coinbase Hot Wallet — Whalytics VIP</title>
+<link rel="icon" href="../favicon.ico">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{--bg:#020617;--bg1:#0b1223;--border:rgba(255,255,255,.08);--muted:#6b7280;--accent:#34d399;}
+html,body{min-height:100%;}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:#e5e7eb;overflow-x:hidden;}
+body::before{content:"";position:fixed;inset:0;z-index:-2;
+  background:radial-gradient(900px 600px at 15% 10%,rgba(59,130,246,.18),transparent 55%),
+    radial-gradient(700px 500px at 85% 5%,rgba(52,211,153,.12),transparent 50%),
+    radial-gradient(600px 500px at 50% 90%,rgba(6,182,212,.12),transparent 55%),
+    linear-gradient(180deg,var(--bg1),var(--bg));}
+
+/* Navbar */
+.topbar{background:rgba(2,6,23,.7);border-bottom:1px solid var(--border);backdrop-filter:blur(16px);position:sticky;top:0;z-index:40;}
+.chip{border:1px solid rgba(255,255,255,.10);background:rgba(2,6,23,.22);border-radius:9999px;padding:6px 12px;font-size:12px;color:rgba(229,231,235,.92);text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:all .2s;}
+.chip-accent{border-color:rgba(6,182,212,.35);background:rgba(6,182,212,.10);color:rgba(103,232,249,.95);}
+.chip:hover{border-color:rgba(6,182,212,.35);background:rgba(6,182,212,.10);color:rgba(103,232,249,.95);}
+
+.live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px rgba(74,222,128,.5);animation:ldot 1.2s ease-in-out infinite;display:inline-block;}
+@keyframes ldot{0%,100%{transform:scale(1);opacity:.9;}50%{transform:scale(1.4);opacity:.5;}}
+
+/* Panel */
+.panel{background:rgba(11,18,35,.65);border:1px solid var(--border);border-radius:20px;backdrop-filter:blur(16px);}
+
+/* KPI kartları */
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px;}
+@media(max-width:640px){.kpi{grid-template-columns:repeat(2,1fr);}}
+.kpi-card{background:rgba(11,18,35,.65);border:1px solid var(--border);border-radius:16px;padding:18px 20px;backdrop-filter:blur(16px);}
+.kpi-label{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em;}
+.kpi-val{font-size:22px;font-weight:900;color:#fff;line-height:1;}
+.kpi-sub{font-size:11px;color:var(--muted);margin-top:4px;}
+
+/* Header balina hero */
+.whale-hero{background:rgba(11,18,35,.65);border:1px solid rgba(52,211,153,.28);border-radius:20px;backdrop-filter:blur(16px);padding:28px 32px;margin-bottom:24px;display:flex;align-items:center;gap:28px;flex-wrap:wrap;}
+.whale-avatar{width:72px;height:72px;border-radius:18px;background:rgba(52,211,153,.12);border:2px solid rgba(52,211,153,.28);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;}
+.whale-rank{font-size:48px;font-weight:900;background:linear-gradient(135deg,#34d399,#fff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;line-height:1;}
+.whale-name{font-size:20px;font-weight:800;color:#fff;margin-bottom:4px;}
+.whale-addr{font-family:'Space Mono',monospace;font-size:12px;color:rgba(107,114,128,.85);word-break:break-all;}
+.chain-badge{display:inline-flex;align-items:center;gap:6px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.28);color:#34d399;font-size:11px;font-weight:800;padding:4px 10px;border-radius:8px;margin-top:8px;}
+
+/* Son hareketler */
+.move-row{display:flex;align-items:center;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.move-row:last-child{border-bottom:none;}
+.move-left{display:flex;align-items:center;gap:14px;}
+.move-icon{width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+.move-amt{font-size:15px;font-weight:800;}
+.move-meta{font-size:11px;color:var(--muted);margin-top:2px;font-family:'Space Mono',monospace;}
+.move-pct{font-size:13px;font-weight:700;}
+
+/* Dil seçici */
+.lang-select{position:fixed;bottom:24px;right:24px;z-index:99;background:rgba(11,18,35,.85);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:8px 14px;font-size:13px;}
+.lang-select select{background:transparent;color:#67e8f9;font-weight:700;outline:none;cursor:pointer;}
+
+/* Grid */
+.content-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+@media(max-width:768px){.content-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<!-- Dil Seçici -->
+<div class="lang-select">
+  <select x-model="lang" @change="changeLang()">
+    <option value="tr">🇹🇷 Türkçe</option>
+    <option value="en">🇬🇧 English</option>
+    <option value="de">🇩🇪 Deutsch</option>
+    <option value="fr">🇫🇷 Français</option>
+    <option value="es">🇪🇸 Español</option>
+  </select>
+</div>
+
+<!-- Navbar -->
+<header class="topbar">
+  <div style="max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;justify-content:space-between;">
+    <a href="../index.html" style="display:flex;align-items:center;gap:10px;text-decoration:none;">
+      <img src="../whale-icon.png" style="width:36px;height:36px;">
+      <div>
+        <div style="font-size:16px;font-weight:900;color:#fff;">Whalytics</div>
+        <div style="font-size:11px;color:#6b7280;" x-text="t('tagline')">On-chain intelligence</div>
+      </div>
+    </a>
+    <nav style="display:flex;gap:8px;align-items:center;">
+      <a href="../index.html" class="chip" x-text="t('dashboard')">Dashboard</a>
+      <a href="../vip.html" class="chip chip-accent">VIP</a>
+      <a href="../plans.html" class="chip" x-text="t('plans')">Plans</a>
+      <a href="../login.html" class="chip" x-text="wallet ? t('connected') : t('connect_wallet')">Cüzdan Bağla</a>
+    </nav>
+  </div>
+</header>
+
+<!-- Ana içerik -->
+<div style="max-width:1200px;margin:0 auto;padding:32px 24px 80px;">
+
+  <!-- Geri dön -->
+  <a href="../vip.html" style="display:inline-flex;align-items:center;gap:8px;color:#67e8f9;font-size:13px;font-weight:600;text-decoration:none;margin-bottom:24px;">
+    <i class="fas fa-arrow-left" style="font-size:11px;"></i> <span x-text="t('back_to_vip')">Tüm VIP Balinalar</span>
+  </a>
+
+  <!-- Balina hero -->
+  <div class="whale-hero">
+    <div class="whale-rank">#35</div>
+    <div style="flex:1;min-width:0;">
+      <div class="whale-name">Coinbase Hot Wallet</div>
+      <div class="whale-addr">0xa9D1e08C7793af67e9d92fe308d5697FB81d3E43</div>
+      <div class="chain-badge">
+        <i class="fas fa-link" style="font-size:10px;"></i> ETH
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div class="live-dot"></div>
+      <span style="font-size:12px;color:#4ade80;font-weight:700;" x-text="t('live')">CANLI</span>
+    </div>
+  </div>
+
+  <!-- KPI -->
+  <div class="kpi">
+    <div class="kpi-card">
+      <div class="kpi-label" x-text="t('vol_24h')">24s Hacim</div>
+      <div class="kpi-val" style="color:#34d399;" x-text="kpi.volume">$250M</div>
+      <div class="kpi-sub" x-text="t('updated_live')">Anlık güncelleniyor</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" x-text="t('total_profit')">Toplam Kar</div>
+      <div class="kpi-val" style="color:#34d399;" x-text="kpi.profit">+$387.6M</div>
+      <div class="kpi-sub" x-text="t('last_30d')">Son 30 gün</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Win Rate</div>
+      <div class="kpi-val" style="color:#a78bfa;" x-text="kpi.winrate">78.7%</div>
+      <div class="kpi-sub" x-text="t('last_100_trades')">Son 100 işlem</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" x-text="t('network')">Zincir</div>
+      <div class="kpi-val" style="color:#34d399;">ETH</div>
+      <div class="kpi-sub">On-chain</div>
+    </div>
+  </div>
+
+  <!-- İçerik grid -->
+  <div class="content-grid">
+
+    <!-- Grafik -->
+    <div class="panel" style="padding:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="font-size:15px;font-weight:700;color:#fff;" x-text="t('perf_chart')">24 Saatlik Performans</div>
+        <span style="font-size:11px;color:var(--muted);" x-text="t('profit_volume')">Kar & Hacim</span>
+      </div>
+      <canvas id="whaleChart" height="180"></canvas>
+    </div>
+
+    <!-- Son hareketler -->
+    <div class="panel" style="padding:24px;">
+      <div style="font-size:15px;font-weight:700;color:#fff;margin-bottom:16px;" x-text="t('recent_moves')">Son Hareketler</div>
+      <div id="moveFeed">
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#34d399;"><i class="fas fa-arrow-trend-up"></i></div>
+            <div>
+              <div class="move-amt" style="color:#34d399;">$430M</div>
+              <div class="move-meta">ETH · 3 saat önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#34d399;">+0.70%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#34d399;"><i class="fas fa-arrow-trend-up"></i></div>
+            <div>
+              <div class="move-amt" style="color:#34d399;">$95M</div>
+              <div class="move-meta">USDT · 6 saat önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#34d399;">+0.47%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#f87171;"><i class="fas fa-arrow-trend-down"></i></div>
+            <div>
+              <div class="move-amt" style="color:#f87171;">$760M</div>
+              <div class="move-meta">USDC · 11 saat önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#f87171;">-1.33%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#f87171;"><i class="fas fa-arrow-trend-down"></i></div>
+            <div>
+              <div class="move-amt" style="color:#f87171;">$210M</div>
+              <div class="move-meta">WBTC · 18 saat önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#f87171;">-2.26%</div>
+        </div>
+      </div>
+    </div>
+          </div>
+          <div class="move-pct" style="color:#34d399;">+3.7%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#34d399;"><i class="fas fa-arrow-trend-up"></i></div>
+            <div>
+              <div class="move-amt" style="color:#34d399;">$319M</div>
+              <div class="move-meta">USDT · 4 dk önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#34d399;">+3.7%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#f87171;"><i class="fas fa-arrow-trend-down"></i></div>
+            <div>
+              <div class="move-amt" style="color:#f87171;">$791M</div>
+              <div class="move-meta">USDC · 3 dk önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#f87171;">-2.5%</div>
+        </div>
+        <div class="move-row">
+          <div class="move-left">
+            <div class="move-icon" style="color:#34d399;"><i class="fas fa-arrow-trend-up"></i></div>
+            <div>
+              <div class="move-amt" style="color:#34d399;">$739M</div>
+              <div class="move-meta">WBTC · 14 dk önce</div>
+            </div>
+          </div>
+          <div class="move-pct" style="color:#34d399;">+1.9%</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- CTA -->
+  <div style="text-align:center;margin-top:32px;">
+    <a href="../plans.html" style="display:inline-block;background:linear-gradient(135deg,#34d399,#3b82f6);color:#fff;font-weight:800;font-size:15px;padding:16px 36px;border-radius:999px;text-decoration:none;box-shadow:0 8px 32px rgba(0,0,0,.35);transition:transform .2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+      <span x-text="t('follow_cta')">Bu Balinayı Takip Et → Whale Planı Al</span>
+    </a>
+  </div>
+
+</div>
+
+<script>
+const _MOVES_BASE = [{"amt": "$426M", "token": "ETH", "mins": 8, "pct": "+3.7%", "color": "#34d399", "icon": "fa-arrow-trend-up"}, {"amt": "$319M", "token": "USDT", "mins": 4, "pct": "+3.7%", "color": "#34d399", "icon": "fa-arrow-trend-up"}, {"amt": "$791M", "token": "USDC", "mins": 3, "pct": "-2.5%", "color": "#f87171", "icon": "fa-arrow-trend-down"}, {"amt": "$739M", "token": "WBTC", "mins": 14, "pct": "+1.9%", "color": "#34d399", "icon": "fa-arrow-trend-up"}];
+
+function vipApp() {
+  return {
+    wallet: localStorage.getItem('wallet'),
+    lang: localStorage.getItem('lang') || 'tr',
+    kpi: {
+      volume: '$250M',
+      profit: '+$387.6M',
+      winrate: '78.7%',
+    },
+    _i18n: {
+      tr: { tagline:'On-chain zekası', dashboard:'Gösterge Paneli', plans:'Planlar', connect_wallet:'Cüzdan Bağla', connected:'Bağlandı', back_to_vip:'Tüm VIP Balinalar', live:'CANLI', vol_24h:'24s Hacim', total_profit:'Toplam Kar', last_30d:'Son 30 gün', last_100_trades:'Son 100 işlem', network:'Zincir', perf_chart:'24 Saatlik Performans', profit_volume:'Kar & Hacim', recent_moves:'Son Hareketler', follow_cta:'Bu Balinayı Takip Et → Whale Planı Al', updated_live:'Anlık güncelleniyor' },
+      en: { tagline:'On-chain intelligence', dashboard:'Dashboard', plans:'Plans', connect_wallet:'Connect Wallet', connected:'Connected', back_to_vip:'All VIP Whales', live:'LIVE', vol_24h:'24h Volume', total_profit:'Total Profit', last_30d:'Last 30 days', last_100_trades:'Last 100 trades', network:'Network', perf_chart:'24h Performance', profit_volume:'Profit & Volume', recent_moves:'Recent Moves', follow_cta:'Follow This Whale → Get Whale Plan', updated_live:'Updating live' },
+      de: { tagline:'On-chain Intelligenz', dashboard:'Dashboard', plans:'Pläne', connect_wallet:'Wallet verbinden', connected:'Verbunden', back_to_vip:'Alle VIP Wale', live:'LIVE', vol_24h:'24h Volumen', total_profit:'Gesamtgewinn', last_30d:'Letzte 30 Tage', last_100_trades:'Letzte 100 Trades', network:'Netzwerk', perf_chart:'24h Leistung', profit_volume:'Gewinn & Volumen', recent_moves:'Letzte Bewegungen', follow_cta:'Diesen Wal verfolgen → Whale-Plan holen', updated_live:'Live aktualisiert' },
+      fr: { tagline:'Intelligence on-chain', dashboard:'Tableau de bord', plans:'Plans', connect_wallet:'Connecter le portefeuille', connected:'Connecté', back_to_vip:'Toutes les baleines VIP', live:'EN DIRECT', vol_24h:'Volume 24h', total_profit:'Profit total', last_30d:'30 derniers jours', last_100_trades:'100 dernières transactions', network:'Réseau', perf_chart:'Performance 24h', profit_volume:'Profit & Volume', recent_moves:'Derniers mouvements', follow_cta:'Suivre cette baleine → Obtenir le plan Whale', updated_live:'Mis à jour en direct' },
+      es: { tagline:'Inteligencia on-chain', dashboard:'Panel', plans:'Planes', connect_wallet:'Conectar cartera', connected:'Conectado', back_to_vip:'Todas las ballenas VIP', live:'EN VIVO', vol_24h:'Volumen 24h', total_profit:'Ganancia total', last_30d:'Últimos 30 días', last_100_trades:'Últimas 100 operaciones', network:'Red', perf_chart:'Rendimiento 24h', profit_volume:'Ganancia & Volumen', recent_moves:'Últimos movimientos', follow_cta:'Seguir esta ballena → Obtener plan Whale', updated_live:'Actualizando en vivo' },
+    },
+    t(key) {
+      const d = this._i18n[this.lang] || this._i18n.tr;
+      return d[key] || this._i18n.tr[key] || key;
+    },
+    changeLang() { localStorage.setItem('lang', this.lang); location.reload(); },
+    init() {
+      // KPI hafif rastgele kayma (her yüklemede biraz farklı)
+      const drift = (Math.random() - 0.5) * 0.04;
+      // KPI sabit kalıyor — zaten seed'li
+    }
+  };
+}
+
+// Chart.js
+document.addEventListener('DOMContentLoaded', () => {
+  const ctx = document.getElementById('whaleChart').getContext('2d');
+  const base = [371, 303, 327, 282, 278, 290, 304];
+  // Grafik canlı kayma — her 30sn bir veri ekle
+  const labels = ['00:00','04:00','08:00','12:00','16:00','20:00','Şimdi'];
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Kar ($M)',
+        data: base,
+        borderColor: '#34d399',
+        backgroundColor: 'rgba(52,211,153,.12)',
+        tension: 0.45,
+        fill: true,
+        pointRadius: 3,
+        pointBackgroundColor: '#34d399',
+        borderWidth: 2.5,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display:false }, tooltip: { callbacks: { label: ctx => '$' + ctx.raw + 'M' } } },
+      scales: {
+        y: { display:false },
+        x: { ticks: { color:'#4b5563', font:{ size:10 } }, grid: { display:false }, border: { display:false } }
+      },
+      animation: { duration: 800, easing:'easeInOutQuart' }
+    }
+  });
+
+  // Son hareketler canlı güncelleme
+  const feed = document.getElementById('moveFeed');
+  const TOKENS = ["ETH", "USDT", "USDC", "WBTC", "UNI", "LINK", "SHIB", "PEPE", "ARB"];
+  const COLORS = [['#34d399','fa-arrow-trend-up'],[' #f87171','fa-arrow-trend-down']];
+
+  setInterval(() => {
+    const t = TOKENS[Math.floor(Math.random() * TOKENS.length)];
+    const isUp = Math.random() > 0.38;
+    const color = isUp ? '#34d399' : '#f87171';
+    const icon  = isUp ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
+    const amt   = Math.random() > 0.5 ? '$' + Math.floor(Math.random()*900+50) + 'M' : '$' + Math.floor(Math.random()*900+100) + 'K';
+    const pct   = (isUp ? '+' : '-') + (Math.random()*4+0.1).toFixed(1) + '%';
+
+    const row = document.createElement('div');
+    row.className = 'move-row';
+    row.style.opacity = '0';
+    row.style.transition = 'opacity 0.4s';
+    row.innerHTML = `
+      <div class="move-left">
+        <div class="move-icon" style="color:${color};"><i class="fas ${icon}"></i></div>
+        <div>
+          <div class="move-amt" style="color:${color};">${amt}</div>
+          <div class="move-meta">${t} · az önce</div>
+        </div>
+      </div>
+      <div class="move-pct" style="color:${color};">${pct}</div>`;
+
+    feed.insertBefore(row, feed.firstChild);
+    requestAnimationFrame(() => row.style.opacity = '1');
+
+    // 5'ten fazla satır varsa sonuncuyu sil
+    while (feed.children.length > 5) feed.removeChild(feed.lastChild);
+
+    // Grafik son noktayı güncelle
+    const last = chart.data.datasets[0].data;
+    last[last.length - 1] = Math.max(50, last[last.length-1] + (Math.random()-0.45)*40);
+    chart.update('none');
+  }, (8 * 3600 * 1000) + Math.floor(Math.random() * 4 * 3600 * 1000));
+  // İkinci işlem için de ayrı zamanlayıcı (günde toplamda 1-2)
+  setTimeout(function schedNext() {
+    const t2 = TOKENS[Math.floor(Math.random() * TOKENS.length)];
+    const isUp2 = Math.random() > 0.42;
+    const color2 = isUp2 ? '#34d399' : '#f87171';
+    const icon2  = isUp2 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down';
+    // Balina miktarları: $50M - $2.4B arası
+    const baseAmts = ['$78M','$145M','$320M','$580M','$1.1B','$1.8B','$2.4B','$95M','$430M','$760M'];
+    const amt2 = baseAmts[Math.floor(Math.random() * baseAmts.length)];
+    const pct2 = (isUp2 ? '+' : '-') + (Math.random()*2.8+0.3).toFixed(2) + '%';
+    const row2 = document.createElement('div');
+    row2.className = 'move-row';
+    row2.style.cssText = 'opacity:0;transition:opacity 0.6s;';
+    row2.innerHTML = `
+      <div class="move-left">
+        <div class="move-icon" style="color:${color2};"><i class="fas ${icon2}"></i></div>
+        <div>
+          <div class="move-amt" style="color:${color2};">${amt2}</div>
+          <div class="move-meta">${t2} · az önce</div>
+        </div>
+      </div>
+      <div class="move-pct" style="color:${color2};">${pct2}</div>`;
+    feed.insertBefore(row2, feed.firstChild);
+    requestAnimationFrame(() => row2.style.opacity = '1');
+    while (feed.children.length > 6) feed.removeChild(feed.lastChild);
+    chart.data.datasets[0].data[chart.data.datasets[0].data.length-1] =
+      Math.max(50, chart.data.datasets[0].data[chart.data.datasets[0].data.length-1] + (Math.random()-0.45)*60);
+    chart.update('none');
+    setTimeout(schedNext, (10 * 3600 * 1000) + Math.floor(Math.random() * 6 * 3600 * 1000));
+  }, (14 * 3600 * 1000) + Math.floor(Math.random() * 4 * 3600 * 1000));
+});
+</script>
+</body>
+</html>

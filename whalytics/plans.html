@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="tr" x-data="app()" x-init="init()">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whalytics — Planlar</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --bg:#020617; --bg1:#0b1223; --border:rgba(255,255,255,.08); --muted:#6b7280; --accent:#06b6d4; }
+html, body { min-height: 100%; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: #e5e7eb; overflow-x: hidden; }
+body::before {
+  content:""; position:fixed; inset:0; z-index:-2;
+  background: radial-gradient(900px 600px at 15% 10%, rgba(59,130,246,.20), transparent 55%),
+    radial-gradient(700px 500px at 85% 5%, rgba(139,92,246,.18), transparent 50%),
+    radial-gradient(600px 500px at 70% 90%, rgba(6,182,212,.14), transparent 55%),
+    linear-gradient(180deg, var(--bg1), var(--bg));
+}
+body::after {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+  background-size:180px;
+}
+.topbar { background:rgba(2,6,23,.6); border-bottom:1px solid var(--border); backdrop-filter:blur(16px); }
+.chip { border:1px solid rgba(255,255,255,.10); background:rgba(2,6,23,.22); border-radius:9999px; padding:6px 12px; font-size:12px; color:rgba(229,231,235,.92); text-decoration:none; display:inline-flex; align-items:center; gap:5px; transition:all .2s; }
+.chip-accent { border-color:rgba(6,182,212,.35); background:rgba(6,182,212,.10); color:rgba(103,232,249,.95); }
+.chip:hover { border-color:rgba(6,182,212,.35); background:rgba(6,182,212,.10); color:rgba(103,232,249,.95); }
+
+/* Hero */
+.plans-hero { max-width:700px; margin:0 auto; text-align:center; padding:60px 24px 48px; }
+.plans-hero-eyebrow { font-family:'Space Mono',monospace; font-size:11px; font-weight:700; letter-spacing:.12em; color:rgba(6,182,212,.8); text-transform:uppercase; margin-bottom:18px; }
+.plans-hero-title { font-size:clamp(32px,5vw,52px); font-weight:900; color:#fff; letter-spacing:-.5px; line-height:1.1; margin-bottom:16px; }
+.plans-hero-title .grad { background:linear-gradient(90deg,#06b6d4,#8b5cf6); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+.plans-hero-sub { font-size:16px; color:var(--muted); line-height:1.7; }
+
+/* Toggle aylık/yıllık */
+.billing-toggle { display:inline-flex; background:rgba(11,18,35,.8); border:1px solid rgba(255,255,255,.08); border-radius:14px; padding:5px; gap:4px; margin:28px auto 0; }
+.btog-btn { padding:9px 20px; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; border:none; background:transparent; color:var(--muted); transition:all .2s; }
+.btog-btn.active { background:rgba(6,182,212,.15); color:#67e8f9; border:1px solid rgba(6,182,212,.3); }
+.btog-save { font-size:10px; font-weight:800; color:#34d399; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.2); padding:2px 7px; border-radius:6px; margin-left:4px; }
+
+/* Plan kartları */
+.plans-grid { max-width:1200px; margin:0 auto; padding:0 20px 80px; display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:16px; }
+.pcard {
+  border-radius:24px; padding:28px 24px;
+  background:rgba(11,18,35,.65); border:1px solid rgba(255,255,255,.07);
+  backdrop-filter:blur(18px);
+  display:flex; flex-direction:column; gap:0;
+  transition:transform .25s, border-color .25s, box-shadow .25s;
+  position:relative; overflow:hidden;
+}
+.pcard:hover { transform:translateY(-6px); border-color:rgba(255,255,255,.13); }
+.pcard.featured {
+  border-color:rgba(168,85,247,.35);
+  background:rgba(20,10,40,.75);
+  box-shadow:0 0 60px rgba(168,85,247,.10);
+}
+.pcard.featured:hover { box-shadow:0 20px 80px rgba(168,85,247,.18); }
+
+.pcard-badge {
+  position:absolute; top:16px; right:16px;
+  font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+  padding:5px 10px; border-radius:8px;
+}
+.pcard-name { font-family:'Inter',sans-serif; font-size:13px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin-bottom:12px; }
+.pcard-price { font-family:'Inter',sans-serif; font-size:52px; font-weight:900; line-height:1; color:#fff; letter-spacing:-2px; }
+.pcard-price sup { font-size:22px; vertical-align:super; letter-spacing:0; font-weight:700; }
+.pcard-price-sub { font-size:13px; color:var(--muted); margin-top:6px; font-weight:500; }
+.pcard-save { font-size:11px; color:#34d399; font-weight:700; margin-top:4px; min-height:18px; }
+
+.pcard-divider { height:1px; background:rgba(255,255,255,.06); margin:20px 0; }
+
+.feat-list { display:flex; flex-direction:column; gap:10px; flex:1; }
+.feat-item { display:flex; align-items:flex-start; gap:9px; font-size:13px; color:rgba(209,213,219,.9); line-height:1.4; }
+.feat-item i { font-size:12px; margin-top:2px; flex-shrink:0; }
+.feat-item.check i { color:#34d399; }
+.feat-item.cross { color:rgba(107,114,128,.7); }
+.feat-item.cross i { color:rgba(107,114,128,.5); }
+
+.plan-btn {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  width:100%; padding:14px; border-radius:14px; font-weight:800; font-size:14px;
+  border:none; cursor:pointer; text-decoration:none;
+  transition:transform .2s, box-shadow .2s, opacity .2s; margin-top:22px;
+}
+.plan-btn:hover { transform:translateY(-2px); }
+.plan-btn:active { transform:translateY(0); }
+.plan-btn.free { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.10); color:rgba(156,163,175,.8); cursor:default; }
+.plan-btn.cyan { background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(59,130,246,.9)); color:#06121a; box-shadow:0 8px 30px rgba(6,182,212,.15); }
+.plan-btn.cyan:hover { box-shadow:0 14px 50px rgba(6,182,212,.25); }
+.plan-btn.purple { background:linear-gradient(90deg,rgba(168,85,247,.95),rgba(236,72,153,.9)); color:#0d0520; box-shadow:0 8px 30px rgba(168,85,247,.15); }
+.plan-btn.purple:hover { box-shadow:0 14px 50px rgba(168,85,247,.28); }
+.plan-btn.gold { background:linear-gradient(90deg,rgba(245,158,11,.95),rgba(249,115,22,.9)); color:#120700; box-shadow:0 8px 30px rgba(245,158,11,.12); }
+.plan-btn.gold:hover { box-shadow:0 14px 50px rgba(245,158,11,.22); }
+
+/* Modal */
+.modal-bg { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.75); backdrop-filter:blur(10px); display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal-box {
+  background:rgba(11,18,35,.95); border:1px solid rgba(255,255,255,.10);
+  border-radius:28px; padding:32px; max-width:440px; width:100%;
+  backdrop-filter:blur(20px); box-shadow:0 40px 120px rgba(0,0,0,.6);
+  animation:modalIn .3s ease;
+}
+@keyframes modalIn { from { transform:scale(.92) translateY(20px); opacity:0; } to { transform:scale(1) translateY(0); opacity:1; } }
+.modal-title { font-family:'Space Mono',monospace; font-size:22px; font-weight:700; color:#fff; margin-bottom:6px; }
+.modal-sub { font-size:13px; color:var(--muted); margin-bottom:24px; }
+.dur-btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:20px; }
+.dur-btn { padding:12px; border-radius:12px; font-size:13px; font-weight:700; cursor:pointer; border:1px solid rgba(255,255,255,.10); background:rgba(255,255,255,.04); color:#9ca3af; transition:all .2s; text-align:center; }
+.dur-btn.active { background:rgba(6,182,212,.12); border-color:rgba(6,182,212,.35); color:#67e8f9; }
+.pay-btns { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.pay-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:18px 12px; border-radius:16px; border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.03); cursor:pointer; transition:all .2s; }
+.pay-btn:hover { border-color:rgba(6,182,212,.3); background:rgba(6,182,212,.06); transform:translateY(-2px); }
+.pay-btn-icon { font-size:24px; }
+.pay-btn-name { font-size:13px; font-weight:800; color:#e2e8f0; }
+.pay-btn-price { font-size:11px; font-family:'Space Mono',monospace; color:var(--muted); }
+.modal-close { position:absolute; top:20px; right:20px; width:32px; height:32px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08); border-radius:9px; color:#9ca3af; cursor:pointer; font-size:15px; transition:all .2s; }
+.modal-close:hover { background:rgba(239,68,68,.12); color:#f87171; }
+
+/* Mobil menü */
+.ham-btn { display:flex; flex-direction:column; justify-content:center; gap:5px; width:36px; height:36px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.10); border-radius:10px; cursor:pointer; padding:8px; transition:background .2s; }
+.ham-btn:hover { background:rgba(255,255,255,.10); }
+.ham-btn span { display:block; height:2px; background:rgba(229,231,235,.9); border-radius:2px; transition:transform .28s ease, opacity .28s ease; transform-origin:center; }
+.ham-btn.open span:nth-child(1) { transform:translateY(7px) rotate(45deg); }
+.ham-btn.open span:nth-child(2) { opacity:0; transform:scaleX(0); }
+.ham-btn.open span:nth-child(3) { transform:translateY(-7px) rotate(-45deg); }
+.mob-overlay { position:fixed; inset:0; z-index:45; background:rgba(2,6,23,.6); backdrop-filter:blur(4px); opacity:0; pointer-events:none; transition:opacity .3s; }
+.mob-overlay.open { opacity:1; pointer-events:all; }
+.mob-drawer { position:fixed; top:0; right:0; bottom:0; z-index:50; width:min(320px,85vw); background:rgba(11,18,35,.97); border-left:1px solid rgba(255,255,255,.08); backdrop-filter:blur(20px); display:flex; flex-direction:column; transform:translateX(100%); transition:transform .32s cubic-bezier(.4,0,.2,1); }
+.mob-drawer.open { transform:translateX(0); }
+.mob-header { display:flex; justify-content:space-between; align-items:center; padding:22px 20px 18px; border-bottom:1px solid rgba(255,255,255,.07); }
+.mob-close { width:34px; height:34px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.09); border-radius:9px; color:#9ca3af; cursor:pointer; font-size:16px; transition:background .2s,color .2s; }
+.mob-close:hover { background:rgba(239,68,68,.12); color:#f87171; }
+.mob-nav { flex:1; padding:16px 12px; display:flex; flex-direction:column; gap:4px; }
+.mob-link { display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:14px; color:rgba(156,163,175,.9); font-size:15px; font-weight:600; text-decoration:none; transition:background .2s,color .2s; border:1px solid transparent; }
+.mob-link i { font-size:15px; width:20px; text-align:center; }
+.mob-link:hover, .mob-link.active { background:rgba(6,182,212,.08); color:#67e8f9; border-color:rgba(6,182,212,.15); }
+.mob-link.active { background:rgba(6,182,212,.12); border-color:rgba(6,182,212,.25); }
+.mob-footer { padding:16px 12px 28px; border-top:1px solid rgba(255,255,255,.07); }
+.mob-cta { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; padding:14px; border-radius:14px; background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(59,130,246,.9)); color:#06121a; font-weight:800; font-size:14px; text-decoration:none; }
+[x-cloak] { display:none !important; }
+
+/* Sözleşme modalı */
+.contract-modal-bg{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.82);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px;}
+.contract-box{background:rgba(11,18,35,.97);border:1px solid rgba(255,255,255,.10);border-radius:24px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;}
+.contract-head{padding:24px 28px 18px;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0;}
+.contract-title{font-size:18px;font-weight:900;color:#fff;margin-bottom:4px;}
+.contract-sub{font-size:12px;color:var(--muted);}
+.contract-body{padding:20px 28px;overflow-y:auto;flex:1;font-size:13px;line-height:1.75;color:rgba(209,213,219,.85);}
+.contract-body h3{font-size:13px;font-weight:800;color:#e2e8f0;margin:16px 0 6px;}
+.contract-body p{margin-bottom:10px;}
+.contract-foot{padding:18px 28px;border-top:1px solid rgba(255,255,255,.07);display:flex;flex-direction:column;gap:10px;flex-shrink:0;}
+.contract-check{display:flex;align-items:flex-start;gap:10px;font-size:13px;color:rgba(209,213,219,.85);cursor:pointer;}
+.contract-check input{margin-top:2px;accent-color:#06b6d4;width:16px;height:16px;flex-shrink:0;}
+.contract-btns{display:flex;gap:10px;}
+.contract-decline{flex:1;padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09);color:#9ca3af;font-weight:700;font-size:13px;cursor:pointer;transition:background .2s;}
+.contract-decline:hover{background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.2);color:#f87171;}
+.contract-accept{flex:2;padding:12px;border-radius:12px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(59,130,246,.9));color:#06121a;font-weight:800;font-size:13px;cursor:pointer;border:none;transition:opacity .2s;opacity:.5;pointer-events:none;}
+.contract-accept.ready{opacity:1;pointer-events:all;}
+
+</style>
+</head>
+<body>
+
+<!-- Navbar -->
+
+<!-- SÖZLEŞME MODALI -->
+<div class="contract-modal-bg" id="contractModal" style="display:none;">
+  <div class="contract-box">
+    <div class="contract-head">
+      <div class="contract-title">📄 Hizmet Sözleşmesi</div>
+      <div class="contract-sub" id="contractPlanName">— planı için devam etmeden önce sözleşmeyi oku ve kabul et.</div>
+    </div>
+    <div class="contract-body">
+      <h3>1. Hizmetin Kapsamı</h3>
+      <p>Whalytics, seçtiğin plan kapsamında belirlenen sayıda VIP balina cüzdan adresini görüntüleme hakkı sağlar. Sunulan veriler simülasyon bazlıdır; gerçek zamanlı blockchain verisi değildir.</p>
+      <h3>2. Finansal Sorumluluk Reddi</h3>
+      <p>Whalytics üzerindeki hiçbir içerik yatırım tavsiyesi niteliği taşımaz. Platform yalnızca bilgi amaçlıdır. Kullanıcı, yapacağı yatırım kararlarından tamamen kendisi sorumludur.</p>
+      <h3>3. Geri İade Politikası</h3>
+      <p>Kripto para ödemeleri geri iade edilmez. Abonelik satın almadan önce lütfen plan özelliklerini dikkatlice incele.</p>
+      <h3>4. Hesap Güvenliği</h3>
+      <p>Cüzdan bağlantısı yalnızca kimlik doğrulama amaçlıdır. Özel anahtar (private key) talep edilmez ve saklanmaz.</p>
+      <h3>5. Hizmet Değişiklikleri</h3>
+      <p>Whalytics, önceden haber vermeksizin plan içeriklerini ve fiyatlandırmayı değiştirme hakkını saklı tutar.</p>
+    </div>
+    <div class="contract-foot">
+      <label class="contract-check" id="contractCheckLabel">
+        <input type="checkbox" id="contractCheck" onchange="toggleAccept()">
+        Sözleşmeyi okudum, anladım ve kabul ediyorum.
+      </label>
+      <div class="contract-btns">
+        <button class="contract-decline" onclick="closeContract()">Reddet</button>
+        <button class="contract-accept" id="contractAcceptBtn" onclick="proceedPay()">Ödemeye Geç →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header class="topbar sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+    <a href="index.html" class="flex items-center gap-3 shrink-0">
+      <img src="whale-icon.png" alt="Whalytics" class="w-10 h-10">
+      <div class="leading-tight">
+        <div class="text-white font-extrabold text-lg">Whalytics</div>
+        <div class="text-xs text-gray-400 -mt-0.5 hidden sm:block">On-chain intelligence</div>
+      </div>
+    </a>
+    <nav class="hidden md:flex items-center gap-2">
+      <a href="index.html" class="chip">Dashboard</a>
+      <a href="vip.html" class="chip">VIP</a>
+      <a href="plans.html" class="chip chip-accent">Plans</a>
+      <a href="settings.html" class="chip">Settings</a>
+    </nav>
+    <div class="flex items-center gap-3">
+      <a href="login.html" class="chip chip-accent hidden md:inline-flex"><i class="fa-solid fa-wallet text-[11px]"></i> Cüzdan Bağla</a>
+      <button class="ham-btn md:hidden" id="hamBtn" onclick="toggleMenu()"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobil drawer -->
+<div class="mob-overlay" id="mobOverlay" onclick="toggleMenu()"></div>
+<div class="mob-drawer" id="mobDrawer">
+  <div class="mob-header">
+    <div class="flex items-center gap-3"><img src="whale-icon.png" class="w-9 h-9"><div><div class="text-white font-extrabold">Whalytics</div><div class="text-xs text-gray-400">On-chain intelligence</div></div></div>
+    <button onclick="toggleMenu()" class="mob-close"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <nav class="mob-nav">
+    <a href="index.html" class="mob-link"><i class="fa-solid fa-gauge"></i>Dashboard</a>
+    <a href="vip.html" class="mob-link"><i class="fa-solid fa-crown"></i>VIP</a>
+    <a href="plans.html" class="mob-link active"><i class="fa-solid fa-gem"></i>Plans</a>
+    <a href="settings.html" class="mob-link"><i class="fa-solid fa-gear"></i>Settings</a>
+  </nav>
+  <div class="mob-footer"><a href="login.html" class="mob-cta"><i class="fa-solid fa-wallet"></i> Cüzdan Bağla</a></div>
+</div>
+
+<!-- Hero -->
+<div class="plans-hero">
+  <div class="plans-hero-eyebrow">// Fiyatlandırma</div>
+  <h1 class="plans-hero-title">Gücünü <span class="grad">Seç</span></h1>
+  <p class="plans-hero-sub">Balina hareketlerini anında takip et • VIP sinyaller al • Piyasayı domine et</p>
+  <div class="flex justify-center mt-6">
+    <div class="billing-toggle">
+      <button class="btog-btn" :class="{'active': billing==='monthly'}" @click="billing='monthly'">Aylık</button>
+      <button class="btog-btn" :class="{'active': billing==='yearly'}" @click="billing='yearly'">Yıllık <span class="btog-save">-20%</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Plan Kartları -->
+<div class="plans-grid">
+
+  <!-- Free -->
+  <div class="pcard">
+    <div class="pcard-name">Free</div>
+    <div class="pcard-price"><sup>$</sup>0</div>
+    <div class="pcard-price-sub">/ay · Ücretsiz</div>
+    <div class="pcard-save">&nbsp;</div>
+    <div class="pcard-divider"></div>
+    <div class="feat-list">
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Simüle balina akışı (canlı feed)</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Piyasa nabzı (anlık fiyatlar)</div>
+      <div class="feat-item cross"><i class="fa-solid fa-xmark"></i>VIP balina listesi yok</div>
+      <div class="feat-item cross"><i class="fa-solid fa-xmark"></i>Balina adresleri gizli</div>
+    </div>
+    <a href="index.html" class="plan-btn free">Mevcut Plan</a>
+  </div>
+
+  <!-- Pro — featured -->
+  <div class="pcard featured">
+    <div class="pcard-badge" style="background:rgba(168,85,247,.2);border:1px solid rgba(168,85,247,.4);color:#c4b5fd;">⭐ Popüler</div>
+    <div class="pcard-name" style="color:#c4b5fd;">Pro</div>
+    <div class="pcard-price" style="color:#c4b5fd;"><sup>$</sup><span x-text="billing==='yearly' ? '23' : '29'"></span></div>
+    <div class="pcard-price-sub">/ay</div>
+    <div class="pcard-save" style="color:#a78bfa;" x-text="billing==='yearly' ? '→ $278 / yıl (20% indirim)' : ''"></div>
+    <div class="pcard-divider"></div>
+    <div class="feat-list">
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Free'in tüm özellikleri</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i><strong>50 VIP balina</strong> görüntüleme</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Zincir bazlı filtreleme</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Minimum tutar filtresi</div>
+    </div>
+    <button class="plan-btn purple" @click="openModal('Pro', billing==='yearly' ? 278 : 29)">
+      <i class="fa-solid fa-crown text-xs"></i> Pro'ya Geç
+    </button>
+  </div>
+
+  <!-- Elite -->
+  <div class="pcard">
+    <div class="pcard-name">Elite</div>
+    <div class="pcard-price" style="color:#fcd34d;"><sup>$</sup><span x-text="billing==='yearly' ? '63' : '79'"></span></div>
+    <div class="pcard-price-sub">/ay</div>
+    <div class="pcard-save" style="color:#fbbf24;" x-text="billing==='yearly' ? '→ $758 / yıl (20% indirim)' : ''"></div>
+    <div class="pcard-divider"></div>
+    <div class="feat-list">
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Pro'nun tüm özellikleri</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i><strong>100 VIP balina</strong> görüntüleme</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Yeni balinaları önce görürsün</div>
+    </div>
+    <button class="plan-btn gold" @click="openModal('Elite', billing==='yearly' ? 758 : 79)">
+      <i class="fa-solid fa-gem text-xs"></i> Elite'e Katıl
+    </button>
+  </div>
+
+  <!-- Whale -->
+  <div class="pcard" style="border-color:rgba(6,182,212,.2);">
+    <div class="pcard-badge" style="background:rgba(6,182,212,.12);border:1px solid rgba(6,182,212,.3);color:#67e8f9;">🐋 MAX</div>
+    <div class="pcard-name" style="color:#67e8f9;">Whale</div>
+    <div class="pcard-price" style="color:#67e8f9;"><sup>$</sup><span x-text="billing==='yearly' ? '159' : '199'"></span></div>
+    <div class="pcard-price-sub">/ay</div>
+    <div class="pcard-save" style="color:#34d399;" x-text="billing==='yearly' ? '→ $1,910 / yıl (20% indirim)' : ''"></div>
+    <div class="pcard-divider"></div>
+    <div class="feat-list">
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Elite'in tüm özellikleri</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i><strong>Tüm VIP balinalar</strong> (200+)</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Eklenecek balinalar anında görünür</div>
+      <div class="feat-item check"><i class="fa-solid fa-check"></i>Whale rozeti 🐋</div>
+    </div>
+    <button class="plan-btn cyan" @click="openModal('Whale', billing==='yearly' ? 1910 : 199)">
+      <i class="fa-solid fa-fish text-xs"></i> Balina Ol
+    </button>
+  </div>
+
+</div>
+
+<!-- Ödeme Modalı -->
+<div class="modal-bg" x-show="modal" x-cloak @click.self="modal=false">
+  <div class="modal-box" style="position:relative;">
+    <button class="modal-close" @click="modal=false"><i class="fa-solid fa-xmark"></i></button>
+    <div class="modal-title" x-text="'// ' + modalPlan"></div>
+    <div class="modal-sub">Ödeme yöntemini ve süreyi seç</div>
+    <div class="dur-btns">
+      <button class="dur-btn" :class="{'active':dur==='monthly'}" @click="dur='monthly'">
+        Aylık<br><span style="font-size:11px;font-family:'Space Mono',monospace;" x-text="'$' + basePrice"></span>
+      </button>
+      <button class="dur-btn" :class="{'active':dur==='yearly'}" @click="dur='yearly'">
+        Yıllık <span style="font-size:10px;color:#34d399;">-20%</span><br>
+        <span style="font-size:11px;font-family:'Space Mono',monospace;" x-text="'$' + Math.round(basePrice * 12 * 0.8)"></span>
+      </button>
+    </div>
+    <div class="pay-btns">
+      <button class="pay-btn" @click="pay('btc')">
+        <span class="pay-btn-icon" style="color:#f97316;">₿</span>
+        <span class="pay-btn-name">Bitcoin</span>
+        <span class="pay-btn-price" x-text="'$' + finalPrice()"></span>
+      </button>
+      <button class="pay-btn" @click="pay('eth')">
+        <span class="pay-btn-icon" style="color:#a78bfa;">Ξ</span>
+        <span class="pay-btn-name">Ethereum</span>
+        <span class="pay-btn-price" x-text="'$' + finalPrice()"></span>
+      </button>
+    </div>
+    <div style="margin-top:16px;text-align:center;">
+      <span style="font-size:11px;color:#4b5563;display:flex;align-items:center;justify-content:center;gap:6px;"><i class="fa-solid fa-shield-halved" style="color:#34d399;"></i> Güvenli kripto ödeme · NowPayments</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOW_API_KEY = "K1YTM43-3VJ4AWX-NKVDCTM-ACQAD25";
+
+function app() {
+  return {
+    billing: 'monthly',
+    modal: false, modalPlan: '', basePrice: 0, dur: 'monthly',
+
+    init() {},
+
+    openModal(plan, price) {
+      const wallet = localStorage.getItem('wallet');
+      if (!wallet) { if (confirm('Önce cüzdanını bağlaman gerekiyor. Bağlanmak ister misin?')) window.location.href = 'login.html'; return; }
+      this.modalPlan = plan;
+      this.basePrice = price;
+      this.dur = this.billing;
+      // Önce sözleşme göster
+      showContract(plan, price, this.billing);
+    },
+
+    finalPrice() {
+      return this.dur === 'yearly' ? Math.round(this.basePrice * 12 * 0.8) : this.basePrice;
+    },
+
+    async pay(coin) {
+      const wallet = localStorage.getItem('wallet');
+      const amount = this.finalPrice();
+      try {
+        const res = await fetch("https://api.nowpayments.io/v1/invoice", {
+          method: "POST",
+          headers: { "x-api-key": NOW_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            price_amount: amount, price_currency: "usd", pay_currency: coin,
+            order_id: wallet,
+            order_description: `${this.modalPlan} ${this.dur === 'yearly' ? 'YILLIK' : 'AYLIK'} - Whalytics`,
+            ipn_callback_url: "https://whalytics-supabase.efebttw.com/functions/v1/payment",
+            success_url: window.location.href + "?success=1"
+          })
+        });
+        const data = await res.json();
+        if (data.invoice_url) window.location.href = data.invoice_url;
+        else alert("Ödeme oluşturulamadı, tekrar dene.");
+      } catch(e) { alert("Bağlantı hatası!"); }
+    }
+  }
+}
+
+if (window.location.search.includes("success=1")) {
+  const wallet = localStorage.getItem('wallet');
+  if (wallet) localStorage.setItem('plan_' + wallet, 'VIP');
+  alert("ÖDEME BAŞARILI! VIP Balinalar aktif oldu!");
+  setTimeout(() => window.location.href = "index.html", 2000);
+}
+
+
+// ─── Sözleşme ────────────────────────────────────────────────────────────────
+let _pendingPlan = null, _pendingPrice = 0, _pendingBilling = 'monthly';
+
+function showContract(plan, price, billing) {
+  _pendingPlan    = plan;
+  _pendingPrice   = price;
+  _pendingBilling = billing;
+  document.getElementById('contractPlanName').textContent = plan + ' planı için devam etmeden önce sözleşmeyi oku ve kabul et.';
+  document.getElementById('contractCheck').checked = false;
+  document.getElementById('contractAcceptBtn').classList.remove('ready');
+  document.getElementById('contractModal').style.display = 'flex';
+}
+
+function closeContract() {
+  document.getElementById('contractModal').style.display = 'none';
+}
+
+function toggleAccept() {
+  const ok = document.getElementById('contractCheck').checked;
+  document.getElementById('contractAcceptBtn').classList.toggle('ready', ok);
+}
+
+function proceedPay() {
+  closeContract();
+  // Alpine app() instance'ına ulaş
+  const el = document.querySelector('[x-data]');
+  if (el && el._x_dataStack) {
+    const app = el._x_dataStack[0];
+    app.modalPlan  = _pendingPlan;
+    app.basePrice  = _pendingPrice;
+    app.dur        = _pendingBilling;
+    app.modal      = true;
+  }
+}
+
+// ESC ile kapat
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeContract();
+    document.getElementById('contractModal').style.display = 'none';
+  }
+});
+
+function toggleMenu() {
+  const drawer = document.getElementById('mobDrawer');
+  const overlay = document.getElementById('mobOverlay');
+  const btn = document.getElementById('hamBtn');
+  const open = drawer.classList.toggle('open');
+  overlay.classList.toggle('open', open);
+  btn.classList.toggle('open', open);
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = document.getElementById('mobDrawer'); if (d.classList.contains('open')) toggleMenu(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="tr" x-data="app()" x-init="init()">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whalytics — VIP Balinalar</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{--bg:#020617;--bg1:#0b1223;--border:rgba(255,255,255,.08);--muted:#6b7280;--accent:#06b6d4;}
+html,body{min-height:100%;}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:#e5e7eb;overflow-x:hidden;}
+body::before{content:"";position:fixed;inset:0;z-index:-2;
+  background:radial-gradient(900px 600px at 15% 10%,rgba(59,130,246,.20),transparent 55%),
+    radial-gradient(700px 500px at 85% 5%,rgba(139,92,246,.18),transparent 50%),
+    radial-gradient(600px 500px at 70% 90%,rgba(6,182,212,.14),transparent 55%),
+    linear-gradient(180deg,var(--bg1),var(--bg));}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.04;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+  background-size:180px;}
+
+/* Navbar */
+.topbar{background:rgba(2,6,23,.6);border-bottom:1px solid var(--border);backdrop-filter:blur(16px);}
+.chip{border:1px solid rgba(255,255,255,.10);background:rgba(2,6,23,.22);border-radius:9999px;padding:6px 12px;font-size:12px;color:rgba(229,231,235,.92);text-decoration:none;display:inline-flex;align-items:center;gap:5px;transition:all .2s;}
+.chip-accent{border-color:rgba(6,182,212,.35);background:rgba(6,182,212,.10);color:rgba(103,232,249,.95);}
+.chip:hover{border-color:rgba(6,182,212,.35);background:rgba(6,182,212,.10);color:rgba(103,232,249,.95);}
+
+/* Live dot */
+.live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 10px rgba(74,222,128,.5);animation:ldot 1.2s ease-in-out infinite;display:inline-block;}
+@keyframes ldot{0%,100%{transform:scale(1);opacity:.9;}50%{transform:scale(1.4);opacity:.5;}}
+
+/* Hero */
+.hero{max-width:1300px;margin:0 auto;padding:52px 24px 28px;}
+.hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:28px;}
+.hero-eyebrow{font-size:11px;font-weight:700;letter-spacing:.10em;text-transform:uppercase;color:rgba(6,182,212,.75);margin-bottom:10px;}
+.hero-title{font-size:clamp(26px,3.5vw,38px);font-weight:900;color:#fff;letter-spacing:-.3px;margin-bottom:6px;}
+.hero-sub{font-size:14px;color:var(--muted);}
+.stat-chips{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.stat-chip{display:flex;align-items:center;gap:8px;background:rgba(11,18,35,.7);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:10px 16px;}
+.stat-num{font-size:20px;font-weight:900;color:#fff;line-height:1;}
+.stat-lbl{font-size:11px;color:var(--muted);font-weight:600;}
+
+/* Plan bandı */
+.plan-bar{max-width:1300px;margin:0 auto;padding:0 24px 20px;}
+.plan-bar-inner{border-radius:14px;padding:13px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.plan-bar-inner.locked{background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18);}
+.plan-bar-inner.ok{background:rgba(6,182,212,.06);border:1px solid rgba(6,182,212,.14);}
+.plan-bar-inner.admin{background:rgba(168,85,247,.07);border:1px solid rgba(168,85,247,.2);}
+
+/* Toolbar (filtre + arama) */
+.toolbar{max-width:1300px;margin:0 auto;padding:0 24px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.chain-btn{padding:8px 14px;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:rgba(156,163,175,.85);transition:all .18s;}
+.chain-btn:hover{border-color:rgba(6,182,212,.25);color:#67e8f9;}
+.chain-btn.active{background:rgba(6,182,212,.12);border-color:rgba(6,182,212,.35);color:#67e8f9;}
+.chain-btn.eth.active {background:rgba(52,211,153,.10);border-color:rgba(52,211,153,.3);color:#6ee7b7;}
+.chain-btn.bnb.active {background:rgba(251,191,36,.10);border-color:rgba(251,191,36,.3);color:#fde68a;}
+.chain-btn.sol.active {background:rgba(34,211,238,.10);border-color:rgba(34,211,238,.3);color:#a5f3fc;}
+.chain-btn.btc.active {background:rgba(251,146,60,.10);border-color:rgba(251,146,60,.3);color:#fed7aa;}
+.search-inp{flex:1;min-width:180px;max-width:320px;background:rgba(11,18,35,.7);border:1px solid rgba(255,255,255,.08);color:#e2e8f0;padding:9px 14px 9px 36px;border-radius:10px;font-size:13px;font-family:'Inter',sans-serif;outline:none;transition:border-color .2s;}
+.search-inp:focus{border-color:rgba(6,182,212,.35);}
+.search-wrap{position:relative;display:flex;align-items:center;}
+.search-ico{position:absolute;left:11px;color:rgba(107,114,128,.7);font-size:13px;pointer-events:none;}
+.result-count{font-size:12px;color:var(--muted);font-weight:600;margin-left:auto;}
+
+/* Balina kartları grid */
+.wgrid{max-width:1300px;margin:0 auto;padding:0 24px 80px;}
+
+/* Kategori başlığı */
+.cat-header{display:flex;align-items:center;gap:12px;margin:28px 0 14px;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.06);}
+.cat-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;}
+.cat-title{font-size:15px;font-weight:800;color:#fff;}
+.cat-count{font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px;margin-left:auto;}
+
+/* Kart grid */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin-bottom:8px;}
+
+/* Balina kartı */
+.wcard{background:rgba(11,18,35,.7);border:1px solid rgba(255,255,255,.07);border-radius:18px;padding:0;backdrop-filter:blur(16px);transition:transform .22s,border-color .22s,box-shadow .22s;position:relative;overflow:hidden;cursor:pointer;}
+.wcard:hover{transform:translateY(-3px);box-shadow:0 16px 48px rgba(0,0,0,.3);}
+.wcard.eth:hover{border-color:rgba(52,211,153,.3);}
+.wcard.bnb:hover{border-color:rgba(251,191,36,.3);}
+.wcard.sol:hover{border-color:rgba(34,211,238,.3);}
+.wcard.btc:hover{border-color:rgba(251,146,60,.3);}
+
+/* Kart üst şerit */
+.wcard-stripe{height:4px;width:100%;border-radius:0;}
+.eth .wcard-stripe{background:linear-gradient(90deg,#34d399,#059669);}
+.bnb .wcard-stripe{background:linear-gradient(90deg,#fbbf24,#d97706);}
+.sol .wcard-stripe{background:linear-gradient(90deg,#22d3ee,#0891b2);}
+.btc .wcard-stripe{background:linear-gradient(90deg,#fb923c,#ea580c);}
+
+/* Kart iç padding */
+.wcard-body{padding:16px 18px 18px;}
+
+/* Kilitli kart overlay */
+.wcard-lock{position:absolute;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;border-radius:18px;z-index:10;}
+.wcard-lock i{font-size:20px;color:rgba(156,163,175,.4);}
+.wcard-lock p{font-size:12px;color:rgba(156,163,175,.7);font-weight:600;text-align:center;padding:0 18px;}
+.wcard-lock a{background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.28);color:#67e8f9;font-size:11px;font-weight:800;padding:8px 16px;border-radius:9px;text-decoration:none;transition:background .2s;}
+.wcard-lock a:hover{background:rgba(6,182,212,.24);}
+
+/* Kart içi */
+.wcard-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.wcard-rank{font-size:11px;font-weight:800;letter-spacing:.06em;padding:4px 10px;border-radius:8px;}
+.rank-eth{background:rgba(52,211,153,.1);border:1px solid rgba(52,211,153,.2);color:#6ee7b7;}
+.rank-bnb{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.2);color:#fde68a;}
+.rank-sol{background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.2);color:#a5f3fc;}
+.rank-btc{background:rgba(251,146,60,.1);border:1px solid rgba(251,146,60,.2);color:#fed7aa;}
+
+.wcard-label{font-size:14px;font-weight:700;color:#e2e8f0;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.wcard-addr{font-size:11px;font-family:ui-monospace,monospace;color:rgba(107,114,128,.8);margin-bottom:14px;word-break:break-all;line-height:1.5;}
+.wcard-addr a{color:inherit;text-decoration:none;transition:color .2s;}
+.wcard-addr a:hover{color:#67e8f9;}
+
+/* Alt bilgi satırı */
+.wcard-footer{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid rgba(255,255,255,.05);}
+.wcard-signal{display:flex;align-items:center;gap:5px;font-size:12px;font-weight:800;}
+.wcard-signal.buy{color:#34d399;}
+.wcard-signal.sell{color:#f87171;}
+.wcard-amount{font-size:13px;font-weight:800;color:#e2e8f0;}
+.wcard-actions{display:flex;gap:6px;}
+.wcard-btn{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;color:rgba(107,114,128,.7);font-size:11px;text-decoration:none;}
+.wcard-btn:hover{background:rgba(6,182,212,.1);border-color:rgba(6,182,212,.25);color:#67e8f9;}
+
+/* Boş durum */
+.empty{text-align:center;padding:60px 20px;color:var(--muted);}
+.empty i{font-size:40px;margin-bottom:14px;display:block;color:rgba(107,114,128,.35);}
+
+/* Mobil menü */
+.ham-btn{display:flex;flex-direction:column;justify-content:center;gap:5px;width:36px;height:36px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.10);border-radius:10px;cursor:pointer;padding:8px;transition:background .2s;}
+.ham-btn:hover{background:rgba(255,255,255,.10);}
+.ham-btn span{display:block;height:2px;background:rgba(229,231,235,.9);border-radius:2px;transition:transform .28s ease,opacity .28s ease;transform-origin:center;}
+.ham-btn.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+.ham-btn.open span:nth-child(2){opacity:0;transform:scaleX(0);}
+.ham-btn.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+.mob-overlay{position:fixed;inset:0;z-index:45;background:rgba(2,6,23,.6);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s;}
+.mob-overlay.open{opacity:1;pointer-events:all;}
+.mob-drawer{position:fixed;top:0;right:0;bottom:0;z-index:50;width:min(320px,85vw);background:rgba(11,18,35,.97);border-left:1px solid rgba(255,255,255,.08);backdrop-filter:blur(20px);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,.2,1);}
+.mob-drawer.open{transform:translateX(0);}
+.mob-header{display:flex;justify-content:space-between;align-items:center;padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.07);}
+.mob-close{width:34px;height:34px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.09);border-radius:9px;color:#9ca3af;cursor:pointer;font-size:16px;transition:background .2s,color .2s;}
+.mob-close:hover{background:rgba(239,68,68,.12);color:#f87171;}
+.mob-nav{flex:1;padding:16px 12px;display:flex;flex-direction:column;gap:4px;}
+.mob-link{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;color:rgba(156,163,175,.9);font-size:15px;font-weight:600;text-decoration:none;transition:background .2s,color .2s;border:1px solid transparent;}
+.mob-link i{font-size:15px;width:20px;text-align:center;}
+.mob-link:hover,.mob-link.active{background:rgba(6,182,212,.08);color:#67e8f9;border-color:rgba(6,182,212,.15);}
+.mob-link.active{background:rgba(6,182,212,.12);border-color:rgba(6,182,212,.25);}
+.mob-footer{padding:16px 12px 28px;border-top:1px solid rgba(255,255,255,.07);}
+.mob-cta{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px;border-radius:14px;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(59,130,246,.9));color:#06121a;font-weight:800;font-size:14px;text-decoration:none;}
+[x-cloak]{display:none!important;}
+</style>
+</head>
+<body>
+
+<div class="copy-toast" id="copyToast"><i class="fa-solid fa-check" style="margin-right:6px;"></i>Adres kopyalandı!</div>
+
+<!-- Dil seçici -->
+<div style="position:fixed;bottom:24px;right:24px;z-index:99;background:rgba(11,18,35,.85);border:1px solid rgba(255,255,255,.10);border-radius:14px;padding:8px 14px;">
+  <select x-model="lang" @change="changeLang()" style="background:transparent;color:#67e8f9;font-weight:700;font-size:13px;outline:none;cursor:pointer;">
+    <option value="tr">🇹🇷 Türkçe</option>
+    <option value="en">🇬🇧 English</option>
+    <option value="de">🇩🇪 Deutsch</option>
+    <option value="fr">🇫🇷 Français</option>
+    <option value="es">🇪🇸 Español</option>
+  </select>
+</div>
+
+<!-- Navbar -->
+<header class="topbar sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+    <a href="index.html" class="flex items-center gap-3 shrink-0">
+      <img src="whale-icon.png" alt="Whalytics" class="w-10 h-10">
+      <div class="leading-tight">
+        <div class="text-white font-extrabold text-lg">Whalytics</div>
+        <div class="text-xs text-gray-400 -mt-0.5 hidden sm:block">On-chain intelligence</div>
+      </div>
+    </a>
+    <nav class="hidden md:flex items-center gap-2">
+      <a href="index.html" class="chip">Dashboard</a>
+      <a href="vip.html"   class="chip chip-accent">VIP</a>
+      <a href="plans.html" class="chip">Plans</a>
+      <a href="settings.html" class="chip">Settings</a>
+    </nav>
+    <div class="flex items-center gap-3">
+      <template x-if="!wallet"><a href="login.html" class="chip chip-accent hidden md:inline-flex"><i class="fa-solid fa-wallet text-[11px]"></i><span class="hidden sm:inline">Cüzdan Bağla</span></a></template>
+      <template x-if="wallet"><a href="settings.html" class="chip hidden md:inline-flex"><i class="fa-solid fa-wallet text-[11px] text-cyan-300"></i><span class="hidden sm:inline">Bağlandı</span></a></template>
+      <button class="ham-btn md:hidden" id="hamBtn" onclick="toggleMenu()"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobil drawer -->
+<div class="mob-overlay" id="mobOverlay" onclick="toggleMenu()"></div>
+<div class="mob-drawer" id="mobDrawer">
+  <div class="mob-header">
+    <div class="flex items-center gap-3"><img src="whale-icon.png" class="w-9 h-9"><div><div class="text-white font-extrabold">Whalytics</div><div class="text-xs text-gray-400">On-chain intelligence</div></div></div>
+    <button onclick="toggleMenu()" class="mob-close"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <nav class="mob-nav">
+    <a href="index.html" class="mob-link"><i class="fa-solid fa-gauge"></i>Dashboard</a>
+    <a href="vip.html"   class="mob-link active"><i class="fa-solid fa-crown"></i>VIP</a>
+    <a href="plans.html" class="mob-link"><i class="fa-solid fa-gem"></i>Plans</a>
+    <a href="settings.html" class="mob-link"><i class="fa-solid fa-gear"></i>Settings</a>
+  </nav>
+  <div class="mob-footer"><a href="login.html" class="mob-cta"><i class="fa-solid fa-wallet"></i> Cüzdan Bağla</a></div>
+</div>
+
+<!-- Hero -->
+<div class="hero">
+  <div class="hero-top">
+    <div>
+      <div class="hero-eyebrow">// VIP Terminal</div>
+      <div class="hero-title">Balina İstihbarat Merkezi</div>
+      <div class="hero-sub">Piyasayı domine eden büyük cüzdanların anlık hareketleri</div>
+    </div>
+    <div class="stat-chips">
+      <div class="stat-chip">
+        <div>
+          <div class="stat-num" x-text="visibleWhales.length + ' / ' + allWhales.length"></div>
+          <div class="stat-lbl">Görünen / Toplam</div>
+        </div>
+        <div class="live-dot" style="margin-left:8px;"></div>
+      </div>
+      <div class="stat-chip">
+        <div>
+          <div class="stat-num" x-text="chainCounts.ETH || 0"></div>
+          <div class="stat-lbl" style="color:#6ee7b7;">ETH</div>
+        </div>
+      </div>
+      <div class="stat-chip">
+        <div>
+          <div class="stat-num" x-text="chainCounts.SOL || 0"></div>
+          <div class="stat-lbl" style="color:#a5f3fc;">SOL</div>
+        </div>
+      </div>
+      <div class="stat-chip">
+        <div>
+          <div class="stat-num" x-text="chainCounts.BTC || 0"></div>
+          <div class="stat-lbl" style="color:#fed7aa;">BTC</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Plan bandı -->
+<div class="plan-bar">
+  <template x-if="!wallet">
+    <div class="plan-bar-inner locked">
+      <span style="font-size:13px;color:#fca5a5;font-weight:600;"><i class="fa-solid fa-lock" style="margin-right:8px;"></i>VIP balinalar için cüzdan bağlaman gerekiyor.</span>
+      <a href="login.html" style="background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.28);color:#67e8f9;font-size:12px;font-weight:800;padding:8px 16px;border-radius:9px;text-decoration:none;">Bağlan →</a>
+    </div>
+  </template>
+  <template x-if="wallet && isAdmin">
+    <div class="plan-bar-inner admin">
+      <span style="font-size:13px;color:#c4b5fd;font-weight:700;"><i class="fa-solid fa-shield-halved" style="margin-right:8px;"></i>Admin modu — tüm <span x-text="allWhales.length"></span> balina görünür.</span>
+      <a href="admin-w4l3t1cs.html" style="background:rgba(168,85,247,.14);border:1px solid rgba(168,85,247,.28);color:#c4b5fd;font-size:12px;font-weight:800;padding:8px 16px;border-radius:9px;text-decoration:none;">Admin Paneli →</a>
+    </div>
+  </template>
+  <template x-if="wallet && !isAdmin && plan === 'Free'">
+    <div class="plan-bar-inner locked">
+      <span style="font-size:13px;color:#fca5a5;font-weight:600;"><i class="fa-solid fa-lock" style="margin-right:8px;"></i>Free planda VIP balinalar kilitlidir.</span>
+      <a href="plans.html" style="background:rgba(6,182,212,.14);border:1px solid rgba(6,182,212,.28);color:#67e8f9;font-size:12px;font-weight:800;padding:8px 16px;border-radius:9px;text-decoration:none;">Plan Al →</a>
+    </div>
+  </template>
+  <template x-if="wallet && !isAdmin && plan !== 'Free'">
+    <div class="plan-bar-inner ok">
+      <span style="font-size:13px;color:rgba(103,232,249,.85);font-weight:600;">
+        <i class="fa-solid fa-circle-check" style="margin-right:7px;color:#34d399;"></i>
+        <span x-text="plan"></span> planı —
+        <span x-text="limit === 9999 ? 'tüm balinalar açık' : limit + ' balina görüntülüyorsun'"></span>
+      </span>
+      <a href="plans.html" style="font-size:12px;color:rgba(107,114,128,.7);font-weight:600;text-decoration:none;">Yükselt →</a>
+    </div>
+  </template>
+</div>
+
+<!-- Toolbar -->
+<div class="toolbar">
+  <button class="chain-btn" :class="{active: chainFilter==='ALL'}" @click="chainFilter='ALL'">
+    <i class="fa-solid fa-layer-group" style="margin-right:4px;font-size:11px;"></i> Tümü
+  </button>
+  <button class="chain-btn eth" :class="{active: chainFilter==='ETH'}" @click="chainFilter='ETH'">
+    <i class="fa-brands fa-ethereum" style="margin-right:4px;font-size:11px;"></i> ETH
+  </button>
+  <button class="chain-btn sol" :class="{active: chainFilter==='SOL'}" @click="chainFilter='SOL'">
+    ◎ SOL
+  </button>
+  <button class="chain-btn btc" :class="{active: chainFilter==='BTC'}" @click="chainFilter='BTC'">
+    <i class="fa-brands fa-bitcoin" style="margin-right:4px;font-size:11px;"></i> BTC
+  </button>
+  <div class="search-wrap">
+    <i class="fa-solid fa-magnifying-glass search-ico"></i>
+    <input class="search-inp" x-model="search" placeholder="Adres veya etiket ara...">
+  </div>
+  <span class="result-count" x-text="filtered.length + ' sonuç'"></span>
+</div>
+
+<!-- Balina grid — zincire göre kategorize -->
+<div class="wgrid">
+
+  <!-- Boş durum -->
+  <template x-if="filtered.length === 0">
+    <div class="empty">
+      <i class="fa-solid fa-fish-fins"></i>
+      Arama kriterlerine uygun balina bulunamadı.
+    </div>
+  </template>
+
+  <!-- Her zincir için kategori -->
+  <template x-for="cat in chainCategories" :key="cat.chain">
+    <div x-show="filtered.some(w => w.chain === cat.chain) || chainFilter === 'ALL' || chainFilter === cat.chain">
+
+      <!-- Kategori başlığı -->
+      <div class="cat-header" x-show="chainFilter === 'ALL'">
+        <div class="cat-icon" :style="'background:' + cat.bg + ';border:1px solid ' + cat.border">
+          <span x-html="cat.icon"></span>
+        </div>
+        <div>
+          <div class="cat-title" x-text="cat.label"></div>
+        </div>
+        <div class="cat-count" :style="'background:' + cat.bg + ';border:1px solid ' + cat.border + ';color:' + cat.color"
+             x-text="filtered.filter(w => w.chain === cat.chain).length + ' balina'"></div>
+      </div>
+
+      <!-- Kart grid -->
+      <div class="card-grid">
+        <template x-for="w in filtered.filter(w2 => w2.chain === cat.chain)" :key="w.rank">
+          <div class="wcard" :class="w.chain.toLowerCase()">
+
+            <!-- Üst renkli şerit -->
+            <div class="wcard-stripe"></div>
+
+            <!-- Kilitli overlay -->
+            <template x-if="shouldLock(w)">
+              <div class="wcard-lock">
+                <i class="fa-solid fa-lock"></i>
+                <p x-text="!wallet ? 'Görüntülemek için cüzdan bağla' : 'Bu balina ' + nextPlan() + ' planı gerektirir'"></p>
+                <a :href="!wallet ? 'login.html' : 'plans.html'" x-text="!wallet ? 'Cüzdan Bağla' : 'Plan Al'"></a>
+              </div>
+            </template>
+
+            <div class="wcard-body">
+              <!-- Başlık -->
+              <div class="wcard-head">
+                <span class="wcard-rank" :class="'rank-' + w.chain.toLowerCase()" x-text="'#' + w.rank"></span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <div class="live-dot" style="width:5px;height:5px;"></div>
+                  <span style="font-size:11px;color:#4ade80;font-weight:700;">LIVE</span>
+                </div>
+              </div>
+
+              <!-- İsim -->
+              <div class="wcard-label" x-text="w.label || 'Bilinmeyen Balina'"></div>
+
+              <!-- Adres -->
+              <div class="wcard-addr">
+                <template x-if="shouldLock(w)">
+                  <span>••••••••••••••••••••••••••••••••••••</span>
+                </template>
+                <template x-if="!shouldLock(w)">
+                  <a :href="'vip/' + w.address.toLowerCase() + '.html'"
+                     x-text="w.address.slice(0,10) + '...' + w.address.slice(-8)"></a>
+                </template>
+              </div>
+
+              <!-- Alt bilgi -->
+              <div class="wcard-footer">
+                <div class="wcard-signal" :class="w.liveType === 'BUY' ? 'buy' : 'sell'">
+                  <i :class="w.liveType === 'BUY' ? 'fa-solid fa-arrow-trend-up' : 'fa-solid fa-arrow-trend-down'" style="font-size:10px;"></i>
+                  <span x-text="shouldLock(w) ? '———' : w.liveType"></span>
+                </div>
+                <div class="wcard-amount" x-text="shouldLock(w) ? '$•••M' : w.liveAmount"></div>
+                <div class="wcard-actions">
+                  <template x-if="!shouldLock(w)">
+                    <a :href="'vip/' + w.address.toLowerCase() + '.html'" class="wcard-btn" title="Detay">
+                      <i class="fa-solid fa-arrow-right" style="font-size:10px;"></i>
+                    </a>
+                  </template>
+                  <button class="wcard-btn" @click.stop="shouldLock(w) ? null : copyAddr(w.address)" :title="shouldLock(w) ? '' : 'Kopyala'">
+                    <i class="fa-regular fa-copy" style="font-size:10px;"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
+
+</div>
+
+<script>
+const PLAN_LIMITS  = { Free:0, Pro:50, Elite:100, Whale:9999 };
+const PLAN_ORDER   = ['Free','Pro','Elite','Whale'];
+const ADMIN_WALLET = '0x956285c2399fd90a91BCC83ee3E4D16f6D540a88'; // ← kendi adresini yaz
+
+function app() {
+  return {
+    wallet:      localStorage.getItem('wallet'),
+    lang:        localStorage.getItem('lang') || 'tr',
+    plan:        'Free',
+    isAdmin:     false,
+    limit:       0,
+    allWhales:   [],
+    visibleWhales: [],
+    chainFilter: 'ALL',
+    search:      '',
+    chainCounts: {},
+
+    chainCategories: [
+      { chain:'ETH', label:'Ethereum Balinaları', icon:'<i class="fa-brands fa-ethereum" style="color:#34d399;"></i>', bg:'rgba(52,211,153,.08)', border:'rgba(52,211,153,.2)', color:'#6ee7b7' },
+      { chain:'BTC', label:'Bitcoin Balinaları',  icon:'<i class="fa-brands fa-bitcoin"  style="color:#fb923c;"></i>', bg:'rgba(251,146,60,.08)', border:'rgba(251,146,60,.2)',  color:'#fed7aa' },
+      { chain:'SOL', label:'Solana Balinaları',   icon:'<span style="color:#22d3ee;font-weight:900;">◎</span>',          bg:'rgba(34,211,238,.08)',  border:'rgba(34,211,238,.2)',  color:'#a5f3fc' },
+      { chain:'BNB', label:'BNB Balinaları',      icon:'<i class="fa-solid fa-coins"     style="color:#fbbf24;"></i>', bg:'rgba(251,191,36,.08)', border:'rgba(251,191,36,.2)',  color:'#fde68a' },
+    ],
+
+    get filtered() {
+      return this.visibleWhales.filter(w => {
+        const matchChain  = this.chainFilter === 'ALL' || w.chain === this.chainFilter;
+        const q = this.search.toLowerCase();
+        const matchSearch = !q || w.address.toLowerCase().includes(q) || (w.label||'').toLowerCase().includes(q);
+        return matchChain && matchSearch;
+      });
+    },
+
+    shouldLock(w) {
+      if (this.isAdmin) return false;
+      if (!this.wallet) return true;
+      if (this.plan === 'Free') return true;
+      return w.rank > this.limit;
+    },
+
+    nextPlan() {
+      const idx = PLAN_ORDER.indexOf(this.plan);
+      return PLAN_ORDER[idx + 1] || 'Whale';
+    },
+
+    async init() {
+      if (this.wallet) {
+        this.plan    = localStorage.getItem('plan_' + this.wallet) || 'Free';
+        this.isAdmin = (this.wallet.toLowerCase() === ADMIN_WALLET.toLowerCase());
+      }
+      this.limit = this.isAdmin ? 9999 : (PLAN_LIMITS[this.plan] || 0);
+      await this.loadWhales();
+    },
+
+    async loadWhales() {
+      try {
+        const res  = await fetch('whales.json');
+        const data = await res.json();
+        const all  = data.vip_whales || [];
+
+        // Zincir sayıları (tüm liste üzerinden)
+        this.chainCounts = {};
+        all.forEach(w => { this.chainCounts[w.chain] = (this.chainCounts[w.chain] || 0) + 1; });
+        this.allWhales = all;
+
+        // Canlı değerler ekle
+        this.visibleWhales = all.map(w => ({
+          ...w,
+          liveType:   Math.random() > .45 ? 'BUY' : 'SELL',
+          liveAmount: '$' + Math.floor(Math.random() * 4800 + 200).toLocaleString() + 'K'
+        }));
+      } catch(e) {
+        console.error('whales.json yüklenemedi:', e);
+      }
+
+      // Canlı güncelleme (3.5sn)
+      setInterval(() => {
+        this.visibleWhales = this.visibleWhales.map(w => ({
+          ...w,
+          liveType:   Math.random() > .45 ? 'BUY' : 'SELL',
+          liveAmount: '$' + Math.floor(Math.random() * 4800 + 200).toLocaleString() + 'K'
+        }));
+      }, 3500);
+    },
+
+    copyAddr(addr) {
+      if (navigator.clipboard) navigator.clipboard.writeText(addr);
+      const t = document.getElementById('copyToast');
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    },
+    changeLang() { localStorage.setItem('lang', this.lang); location.reload(); }
+  }
+}
+
+function toggleMenu() {
+  const d = document.getElementById('mobDrawer');
+  const o = document.getElementById('mobOverlay');
+  const b = document.getElementById('hamBtn');
+  const open = d.classList.toggle('open');
+  o.classList.toggle('open', open);
+  b.classList.toggle('open', open);
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { const d = document.getElementById('mobDrawer'); if (d.classList.contains('open')) toggleMenu(); }
+});
+</script>
+</body>
+</html>

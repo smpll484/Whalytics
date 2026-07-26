@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="tr" x-data="settings()" x-init="init()">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whalytics — Ayarlar</title>
+<link rel="icon" type="image/x-icon" href="./favicon.ico?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #020617; --bg1: #0b1223;
+  --card: rgba(11,18,35,.80); --border: rgba(255,255,255,.08);
+  --text: #e5e7eb; --muted: #6b7280;
+  --accent: #06b6d4; --accent2: #8b5cf6; --green: #10b981;
+}
+html, body { min-height: 100%; }
+body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -2;
+  background:
+    radial-gradient(900px 600px at 15% 10%, rgba(59,130,246,.20), transparent 55%),
+    radial-gradient(700px 500px at 85% 5%, rgba(139,92,246,.18), transparent 50%),
+    radial-gradient(600px 500px at 70% 90%, rgba(6,182,212,.14), transparent 55%),
+    linear-gradient(180deg, var(--bg1), var(--bg));
+}
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  opacity: .04;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+  background-size: 180px;
+}
+/* Topbar */
+.topbar { background: rgba(2,6,23,.6); border-bottom: 1px solid var(--border); backdrop-filter: blur(16px); }
+.chip { border: 1px solid rgba(255,255,255,.10); background: rgba(2,6,23,.22); border-radius: 9999px; padding: 6px 12px; font-size: 12px; color: rgba(229,231,235,.92); text-decoration: none; display:inline-flex; align-items:center; gap:5px; transition: all .2s; }
+.chip-accent { border-color: rgba(6,182,212,.35); background: rgba(6,182,212,.10); color: rgba(103,232,249,.95); }
+.chip:hover { border-color: rgba(6,182,212,.35); background: rgba(6,182,212,.10); color: rgba(103,232,249,.95); }
+
+/* Sayfa başlık alanı */
+.page-hero { 
+  padding: 56px 24px 40px;
+  max-width: 900px; margin: 0 auto;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+}
+.page-hero-title { font-size: clamp(26px, 4vw, 38px); font-weight: 900; color: #fff; letter-spacing: -.3px; }
+.page-hero-sub { font-size: 14px; color: var(--muted); margin-top: 6px; }
+.page-hero-badge { 
+  font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+  padding: 8px 14px; border-radius: 12px; letter-spacing: .06em;
+  background: rgba(6,182,212,.10); border: 1px solid rgba(6,182,212,.25); color: #67e8f9;
+  display: flex; align-items: center; gap: 7px;
+}
+
+/* Settings kartları */
+.settings-wrap { max-width: 900px; margin: 0 auto; padding: 0 24px 80px; display: flex; flex-direction: column; gap: 20px; }
+.scard {
+  background: rgba(11,18,35,.65); border: 1px solid rgba(255,255,255,.07);
+  border-radius: 24px; backdrop-filter: blur(18px);
+  overflow: hidden; transition: border-color .25s;
+}
+.scard:hover { border-color: rgba(255,255,255,.11); }
+.scard-head {
+  padding: 22px 26px 18px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  display: flex; align-items: center; gap: 12px;
+}
+.scard-icon {
+  width: 38px; height: 38px; border-radius: 12px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+  border: 1px solid rgba(255,255,255,.07);
+}
+.scard-icon.yellow { background: rgba(245,158,11,.10); color: #fcd34d; border-color: rgba(245,158,11,.20); }
+.scard-icon.cyan   { background: rgba(6,182,212,.10);  color: #67e8f9; border-color: rgba(6,182,212,.20); }
+.scard-icon.green  { background: rgba(16,185,129,.10); color: #6ee7b7; border-color: rgba(16,185,129,.20); }
+.scard-icon.red    { background: rgba(239,68,68,.10);  color: #fca5a5; border-color: rgba(239,68,68,.20); }
+.scard-head h2 { font-size: 15px; font-weight: 800; color: #e2e8f0; }
+.scard-head p  { font-size: 12px; color: var(--muted); margin-top: 1px; }
+.scard-body { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Satır */
+.srow {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 14px; border-radius: 16px;
+  transition: background .2s;
+}
+.srow:hover { background: rgba(255,255,255,.03); }
+.srow-label { font-size: 14px; font-weight: 600; color: #d1d5db; }
+.srow-desc  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Toggle */
+.toggle {
+  position: relative; width: 52px; height: 30px; flex: 0 0 auto;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.10);
+  border-radius: 9999px; cursor: pointer;
+  transition: background .25s, border-color .25s;
+}
+.toggle::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 22px; height: 22px; background: #94a3b8;
+  border-radius: 9999px; transition: transform .25s ease, background .25s;
+  box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+.toggle.active { background: rgba(6,182,212,.3); border-color: rgba(6,182,212,.5); }
+.toggle.active::after { transform: translateX(22px); background: #67e8f9; }
+
+/* Select */
+.sel {
+  background: rgba(2,6,23,.45); border: 1px solid rgba(255,255,255,.09);
+  color: #e2e8f0; padding: 10px 36px 10px 14px; border-radius: 14px;
+  font-size: 13px; font-weight: 600; font-family: 'Inter', sans-serif;
+  appearance: none; cursor: pointer; min-width: 180px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 14px;
+  transition: border-color .2s;
+}
+.sel:focus { outline: none; border-color: rgba(6,182,212,.5); }
+
+/* Danger row */
+.danger-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 16px 14px; border-radius: 16px; cursor: pointer;
+  border: 1px solid transparent;
+  transition: background .2s, border-color .2s;
+  width: 100%; text-align: left;
+}
+.danger-row:hover { background: rgba(239,68,68,.07); border-color: rgba(239,68,68,.18); }
+.danger-row-label { font-size: 14px; font-weight: 700; color: #fca5a5; }
+.danger-row-desc  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Save toast */
+.save-toast {
+  position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: rgba(16,185,129,.15); border: 1px solid rgba(16,185,129,.35); color: #6ee7b7;
+  padding: 12px 22px; border-radius: 14px; font-size: 13px; font-weight: 700;
+  backdrop-filter: blur(10px); opacity: 0; transition: all .3s; pointer-events: none;
+  display: flex; align-items: center; gap: 8px; z-index: 99;
+}
+.save-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* Divider */
+.sdivider { height: 1px; background: rgba(255,255,255,.05); margin: 0 14px; }
+
+/* Mobil menü */
+.ham-btn { display: flex; flex-direction: column; justify-content: center; gap: 5px; width: 36px; height: 36px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10); border-radius: 10px; cursor: pointer; padding: 8px; transition: background .2s; }
+.ham-btn:hover { background: rgba(255,255,255,.10); }
+.ham-btn span { display: block; height: 2px; background: rgba(229,231,235,.9); border-radius: 2px; transition: transform .28s ease, opacity .28s ease; transform-origin: center; }
+.ham-btn.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.ham-btn.open span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+.ham-btn.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.mob-overlay { position: fixed; inset: 0; z-index: 45; background: rgba(2,6,23,.6); backdrop-filter: blur(4px); opacity: 0; pointer-events: none; transition: opacity .3s; }
+.mob-overlay.open { opacity: 1; pointer-events: all; }
+.mob-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 50; width: min(320px,85vw); background: rgba(11,18,35,.97); border-left: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(20px); display: flex; flex-direction: column; transform: translateX(100%); transition: transform .32s cubic-bezier(.4,0,.2,1); }
+.mob-drawer.open { transform: translateX(0); }
+.mob-header { display: flex; justify-content: space-between; align-items: center; padding: 22px 20px 18px; border-bottom: 1px solid rgba(255,255,255,.07); }
+.mob-close { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.09); border-radius: 9px; color: #9ca3af; cursor: pointer; font-size: 16px; transition: background .2s, color .2s; }
+.mob-close:hover { background: rgba(239,68,68,.12); color: #f87171; border-color: rgba(239,68,68,.2); }
+.mob-nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+.mob-link { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 14px; color: rgba(156,163,175,.9); font-size: 15px; font-weight: 600; text-decoration: none; transition: background .2s, color .2s; border: 1px solid transparent; }
+.mob-link i { font-size: 15px; width: 20px; text-align: center; }
+.mob-link:hover { background: rgba(6,182,212,.08); color: #67e8f9; border-color: rgba(6,182,212,.15); }
+.mob-link.active { background: rgba(6,182,212,.12); color: #67e8f9; border-color: rgba(6,182,212,.25); }
+.mob-footer { padding: 16px 12px 28px; border-top: 1px solid rgba(255,255,255,.07); }
+.mob-cta { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 14px; border-radius: 14px; background: linear-gradient(90deg, rgba(6,182,212,.9), rgba(59,130,246,.9)); color: #06121a; font-weight: 800; font-size: 14px; text-decoration: none; transition: opacity .2s; }
+.mob-cta:hover { opacity: .9; }
+[x-cloak] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="save-toast" id="saveToast"><i class="fa-solid fa-circle-check"></i> Kaydedildi</div>
+
+<!-- Navbar -->
+<header class="topbar sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+    <a href="index.html" class="flex items-center gap-3 shrink-0">
+      <img src="whale-icon.png" alt="Whalytics" class="w-10 h-10">
+      <div class="leading-tight">
+        <div class="text-white font-extrabold text-lg">Whalytics</div>
+        <div class="text-xs text-gray-400 -mt-0.5 hidden sm:block">On-chain intelligence</div>
+      </div>
+    </a>
+    <nav class="hidden md:flex items-center gap-2">
+      <a href="index.html" class="chip">Dashboard</a>
+      <a href="vip.html" class="chip">VIP</a>
+      <a href="plans.html" class="chip">Plans</a>
+      <a href="settings.html" class="chip chip-accent">Settings</a>
+    </nav>
+    <div class="flex items-center gap-3">
+      <a href="login.html" class="chip chip-accent hidden md:inline-flex"><i class="fa-solid fa-wallet text-[11px]"></i> Cüzdan Bağla</a>
+      <button class="ham-btn md:hidden" id="hamBtn" onclick="toggleMenu()"><span></span><span></span><span></span></button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobil drawer -->
+<div class="mob-overlay" id="mobOverlay" onclick="toggleMenu()"></div>
+<div class="mob-drawer" id="mobDrawer">
+  <div class="mob-header">
+    <div class="flex items-center gap-3">
+      <img src="whale-icon.png" class="w-9 h-9">
+      <div><div class="text-white font-extrabold">Whalytics</div><div class="text-xs text-gray-400">On-chain intelligence</div></div>
+    </div>
+    <button onclick="toggleMenu()" class="mob-close"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+  <nav class="mob-nav">
+    <a href="index.html" class="mob-link"><i class="fa-solid fa-gauge"></i>Dashboard</a>
+    <a href="vip.html" class="mob-link"><i class="fa-solid fa-crown"></i>VIP</a>
+    <a href="plans.html" class="mob-link"><i class="fa-solid fa-gem"></i>Plans</a>
+    <a href="settings.html" class="mob-link active"><i class="fa-solid fa-gear"></i>Settings</a>
+  </nav>
+  <div class="mob-footer"><a href="login.html" class="mob-cta"><i class="fa-solid fa-wallet"></i> Cüzdan Bağla</a></div>
+</div>
+
+<!-- Sayfa başlığı -->
+<div class="page-hero" style="padding-top:52px;">
+  <div>
+    <div class="page-hero-title">// Ayarlar</div>
+    <div class="page-hero-sub">Bildirim, görünüm ve gizlilik tercihlerini yönet</div>
+  </div>
+  <div class="page-hero-badge"><span style="width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.5);display:inline-block;"></span> Değişiklikler otomatik kaydedilir</div>
+</div>
+
+<!-- Settings -->
+<div class="settings-wrap">
+
+  <!-- Bildirimler -->
+  <div class="scard">
+    <div class="scard-head">
+      <div class="scard-icon yellow"><i class="fa-solid fa-bell"></i></div>
+      <div>
+        <h2>Bildirim Tercihleri</h2>
+        <p>Hangi olaylarda uyarı almak istediğini belirle</p>
+      </div>
+    </div>
+    <div class="scard-body">
+      <div class="srow">
+        <div>
+          <div class="srow-label">Büyük İşlem Uyarısı</div>
+          <div class="srow-desc">$5M ve üzeri balina hareketleri</div>
+        </div>
+        <div class="toggle" :class="{'active': notifications.bigTx}" @click="notifications.bigTx = !notifications.bigTx; save()"></div>
+      </div>
+      <div class="sdivider"></div>
+      <div class="srow">
+        <div>
+          <div class="srow-label">VIP Balina Hareketi</div>
+          <div class="srow-desc">Takip listesindeki star balinaların işlemleri</div>
+        </div>
+        <div class="toggle" :class="{'active': notifications.vipMove}" @click="notifications.vipMove = !notifications.vipMove; save()"></div>
+      </div>
+      <div class="sdivider"></div>
+      <div class="srow">
+        <div>
+          <div class="srow-label">Sesli Bildirim</div>
+          <div class="srow-desc">Her yeni işlemde ses çalsın</div>
+        </div>
+        <div class="toggle" :class="{'active': notifications.sound}" @click="notifications.sound = !notifications.sound; save()"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Görünüm -->
+  <div class="scard">
+    <div class="scard-head">
+      <div class="scard-icon cyan"><i class="fa-solid fa-sliders"></i></div>
+      <div>
+        <h2>Görünüm & Performans</h2>
+        <p>Arayüz ve veri yenileme hızını özelleştir</p>
+      </div>
+    </div>
+    <div class="scard-body">
+      <div class="srow">
+        <div>
+          <div class="srow-label">Canlı Akış Hızı</div>
+          <div class="srow-desc">Feed'e ne sıklıkla yeni işlem eklensin</div>
+        </div>
+        <select x-model="feedSpeed" @change="save()" class="sel">
+          <option value="1000">⚡ 1 saniye</option>
+          <option value="2000">🚀 2 saniye</option>
+          <option value="3500">✅ 3.5s (Önerilen)</option>
+          <option value="6000">🐢 6 saniye</option>
+        </select>
+      </div>
+      <div class="sdivider"></div>
+      <div class="srow">
+        <div>
+          <div class="srow-label">Kompakt Mod</div>
+          <div class="srow-desc">Daha sıkışık, bilgi yoğun görünüm</div>
+        </div>
+        <div class="toggle" :class="{'active': compactMode}" @click="compactMode = !compactMode; save()"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hesap -->
+  <div class="scard">
+    <div class="scard-head">
+      <div class="scard-icon green"><i class="fa-solid fa-wallet"></i></div>
+      <div>
+        <h2>Bağlı Hesap</h2>
+        <p>Cüzdan ve plan bilgileri</p>
+      </div>
+    </div>
+    <div class="scard-body">
+      <div class="srow">
+        <div>
+          <div class="srow-label">Plan</div>
+          <div class="srow-desc">Mevcut abonelik seviyeniz</div>
+        </div>
+        <a href="plans.html" style="font-family:'Space Mono',monospace; font-size:13px; font-weight:700; color:#67e8f9; background:rgba(6,182,212,.1); border:1px solid rgba(6,182,212,.25); padding:8px 14px; border-radius:10px; text-decoration:none; transition:background .2s;" onmouseover="this.style.background='rgba(6,182,212,.18)'" onmouseout="this.style.background='rgba(6,182,212,.1)'">
+          Free → Yükselt
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Veri & Gizlilik -->
+  <div class="scard">
+    <div class="scard-head">
+      <div class="scard-icon red"><i class="fa-solid fa-shield-halved"></i></div>
+      <div>
+        <h2>Veri & Gizlilik</h2>
+        <p>Önbellek ve oturum yönetimi</p>
+      </div>
+    </div>
+    <div class="scard-body" style="padding-bottom:16px;">
+      <button @click="clearCache()" class="danger-row">
+        <div>
+          <div class="danger-row-label"><i class="fa-solid fa-trash-can" style="margin-right:8px;font-size:13px;"></i>Önbelleği Temizle</div>
+          <div class="danger-row-desc">Tüm yerel ayarlar ve veriler silinir</div>
+        </div>
+        <i class="fa-solid fa-chevron-right" style="color:#6b7280;font-size:12px;"></i>
+      </button>
+      <div class="sdivider"></div>
+      <button @click="logoutAll()" class="danger-row">
+        <div>
+          <div class="danger-row-label"><i class="fa-solid fa-right-from-bracket" style="margin-right:8px;font-size:13px;"></i>Oturumu Kapat</div>
+          <div class="danger-row-desc">Cüzdan bağlantısı kesilir, ana sayfaya yönlendirilirsin</div>
+        </div>
+        <i class="fa-solid fa-chevron-right" style="color:#6b7280;font-size:12px;"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div style="text-align:center; padding: 20px 0 40px;">
+    <div style="font-family:'Space Mono',monospace; font-size:13px; font-weight:700; color:rgba(255,255,255,.3);">Whalytics // v2.0</div>
+    <div style="font-size:11px; color:#374151; margin-top:6px;">© 2025 Whalytics Technology Ltd.</div>
+  </div>
+</div>
+
+<script>
+function settings() {
+  return {
+    notifications: { bigTx: true, vipMove: true, sound: false },
+    feedSpeed: 3500,
+    compactMode: false,
+
+    init() {
+      try {
+        const s = JSON.parse(localStorage.getItem('whalytics_settings') || '{}');
+        if (s.notifications) this.notifications = s.notifications;
+        if (s.feedSpeed)     this.feedSpeed = s.feedSpeed;
+        if (typeof s.compactMode === 'boolean') this.compactMode = s.compactMode;
+      } catch(e) {}
+    },
+
+    save() {
+      localStorage.setItem('whalytics_settings', JSON.stringify({
+        notifications: this.notifications,
+        feedSpeed: Number(this.feedSpeed),
+        compactMode: this.compactMode
+      }));
+      const t = document.getElementById('saveToast');
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2000);
+    },
+
+    clearCache() {
+      if (confirm('Tüm ayarlar ve önbellek silinsin mi?')) {
+        localStorage.clear(); setTimeout(() => location.reload(), 200);
+      }
+    },
+    logoutAll() {
+      if (confirm('Oturum kapatılsın mı?')) {
+        localStorage.removeItem('wallet'); setTimeout(() => location.href = 'index.html', 200);
+      }
+    }
+  }
+}
+function toggleMenu() {
+  const drawer = document.getElementById('mobDrawer');
+  const overlay = document.getElementById('mobOverlay');
+  const btn = document.getElementById('hamBtn');
+  const open = drawer.classList.toggle('open');
+  overlay.classList.toggle('open', open);
+  btn.classList.toggle('open', open);
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const d = document.getElementById('mobDrawer'); if (d.classList.contains('open')) toggleMenu(); } });
+</script>
+</body>
+</html>
